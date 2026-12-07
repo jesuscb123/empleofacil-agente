@@ -1,0 +1,74 @@
+[
+  {
+    "identificador": "ef-001",
+    "titulo": "Desarrollador/a Backend Junior (Python)",
+    "empresa": "Nubalia Software",
+    "ubicacion": "Madrid (híbrido)",
+    "descripcion": "Buscamos perfil junior para desarrollar APIs REST con Python y FastAPI. Valoramos experiencia con PostgreSQL, Docker y tests automatizados con pytest. Formación a cargo de la empresa y mentor asignado.",
+    "url": "https://empleofacil.example/ofertas/ef-001",
+    "correo_contacto": "seleccion@nubalia.example"
+  },
+  {
+    "identificador": "ef-002",
+    "titulo": "Junior Data Analyst",
+    "empresa": "Datos del Sur",
+    "ubicacion": "Sevilla",
+    "descripcion": "Análisis de datos de ventas con Python (pandas), SQL y Power BI. Se valora formación en Big Data o IA y nivel de inglés B2.",
+    "url": "https://empleofacil.example/ofertas/ef-002",
+    "correo_contacto": "rrhh@datosdelsur.example"
+  },
+  {
+    "identificador": "ef-003",
+    "titulo": "Desarrollador/a Full Stack Junior",
+    "empresa": "Bahía Digital",
+    "ubicacion": "Cádiz",
+    "descripcion": "Desarrollo de aplicaciones web con React en el frontend y Node.js o Django en el backend. Trabajo con Git y metodologías ágiles. Primer empleo bienvenido.",
+    "url": "https://empleofacil.example/ofertas/ef-003",
+    "correo_contacto": "empleo@bahiadigital.example"
+  },
+  {
+    "identificador": "ef-004",
+    "titulo": "Ingeniero/a de IA Junior (LLM y RAG)",
+    "empresa": "Cognitia Labs",
+    "ubicacion": "Remoto (España)",
+    "descripcion": "Construcción de agentes con LLM, sistemas RAG y bases de datos vectoriales. Python, LangChain o similar. Se valoran proyectos propios publicados en GitHub.",
+    "url": "https://empleofacil.example/ofertas/ef-004",
+    "correo_contacto": "talento@cognitia.example"
+  },
+  {
+    "identificador": "ef-005",
+    "titulo": "Técnico/a de Soporte IT",
+    "empresa": "Servicios Atlántico",
+    "ubicacion": "Jerez de la Frontera",
+    "descripcion": "Soporte a usuarios, gestión de incidencias, mantenimiento de equipos Windows y redes. Ciclo de SMR o ASIR.",
+    "url": "https://empleofacil.example/ofertas/ef-005",
+    "correo_contacto": "personas@atlantico.example"
+  },
+  {
+    "identificador": "ef-006",
+    "titulo": "Desarrollador/a Android Junior (Kotlin)",
+    "empresa": "Apptitud Móvil",
+    "ubicacion": "Málaga (híbrido)",
+    "descripcion": "Desarrollo de apps Android nativas con Kotlin y Jetpack Compose. Consumo de APIs REST y Firebase. Ciclo DAM o similar.",
+    "url": "https://empleofacil.example/ofertas/ef-006",
+    "correo_contacto": "jobs@apptitud.example"
+  },
+  {
+    "identificador": "ef-007",
+    "titulo": "Data Engineer en prácticas",
+    "empresa": "Ibérica Analytics",
+    "ubicacion": "Barcelona",
+    "descripcion": "Prácticas remuneradas de 6 meses. Pipelines de datos con Python, Spark y Airflow en la nube. Ideal para estudiantes de máster o curso de especialización en IA y Big Data.",
+    "url": "https://empleofacil.example/ofertas/ef-007",
+    "correo_contacto": "practicas@ibericaanalytics.example"
+  },
+  {
+    "identificador": "ef-008",
+    "titulo": "Desarrollador/a Web WordPress",
+    "empresa": "Comercio Local Online",
+    "ubicacion": "Remoto",
+    "descripcion": "Creación y mantenimiento de webs y tiendas online con WordPress y WooCommerce para pequeños comercios. HTML, CSS y algo de PHP.",
+    "url": "https://empleofacil.example/ofertas/ef-008",
+    "correo_contacto": null
+  }
+]

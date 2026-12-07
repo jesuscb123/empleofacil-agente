@@ -40,3 +40,18 @@ def cargar_configuracion_openrouter(
         raise ConfiguracionIncompletaError(faltantes)
 
     return ConfiguracionOpenRouter(api_key=api_key, modelo=modelo)
+
+
+@dataclass(frozen=True)
+class CredencialesAdzuna:
+    app_id: str
+    app_key: str
+
+
+def cargar_credenciales_adzuna(
+    entorno: Mapping[str, str] = os.environ,
+) -> CredencialesAdzuna | None:
+    """Adzuna es opcional: sin credenciales se devuelve None y solo se usa el catálogo."""
+    app_id = entorno.get("ADZUNA_APP_ID", "").strip()
+    app_key = entorno.get("ADZUNA_APP_KEY", "").strip()
+    return CredencialesAdzuna(app_id, app_key) if app_id and app_key else None

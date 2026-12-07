@@ -37,3 +37,12 @@ python scripts/indexar_conocimiento.py "experiencia con Python"
 ```
 
 Indexa ambas carpetas en `data/indice/` (Chroma, también fuera de Git) con embeddings `intfloat/multilingual-e5-small` y muestra los 3 fragmentos más parecidos a la consulta. La primera vez descarga el modelo (~470 MB). Reindexar no duplica fragmentos.
+
+## Ofertas de empleo
+
+- `data/ofertas/catalogo_ejemplo.json`: ofertas ficticias de EmpleoFácil con correo de contacto (dominios `.example`, que no existen) para la demo del borrador en Gmail.
+- Adzuna (opcional): ofertas reales de España. Rellena `ADZUNA_APP_ID` y `ADZUNA_APP_KEY` en `.env`.
+
+```bash
+python scripts/buscar_ofertas.py "python" "Madrid"
+```
