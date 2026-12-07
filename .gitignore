@@ -8,5 +8,6 @@ __pycache__/
 .pytest_cache/
 
 # Datos locales del candidato y del índice vectorial
-data/privado/
+data/privado/*
 data/indice/
+!data/privado/.gitkeep
