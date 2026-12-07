@@ -1,0 +1,12 @@
+# Secretos
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Datos locales del candidato y del índice vectorial
+data/privado/
+data/indice/
