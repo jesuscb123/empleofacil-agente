@@ -46,3 +46,16 @@ Indexa ambas carpetas en `data/indice/` (Chroma, también fuera de Git) con embe
 ```bash
 python scripts/buscar_ofertas.py "python" "Madrid"
 ```
+
+## Agente (DeepAgents)
+
+- Orquestador: busca ofertas, puntúa el encaje con el CV y pregunta a qué ofertas postular.
+- Subagente `redactor-cartas`: redacta la carta de una oferta siguiendo la guía de EmpleoFácil.
+- Subagente `verificador-cartas`: comprueba que la carta no inventa datos del candidato.
+- `src/empleofacil/arranque.py` es la raíz de composición: el único sitio donde se eligen implementaciones concretas.
+
+Prueba en terminal (requiere haber indexado antes el CV):
+
+```bash
+python scripts/chat_agente.py
+```
