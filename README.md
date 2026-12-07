@@ -26,3 +26,14 @@ cp .env.example .env   # y rellena tus claves
 python scripts/probar_openrouter.py
 pytest
 ```
+
+## Base de conocimiento (RAG)
+
+- `data/privado/`: CV y proyectos del candidato (PDF, .md o .txt). **No se sube a GitHub.**
+- `data/conocimiento/`: documentación de EmpleoFácil, como la guía de estilo de cartas.
+
+```bash
+python scripts/indexar_conocimiento.py "experiencia con Python"
+```
+
+Indexa ambas carpetas en `data/indice/` (Chroma, también fuera de Git) con embeddings `intfloat/multilingual-e5-small` y muestra los 3 fragmentos más parecidos a la consulta. La primera vez descarga el modelo (~470 MB). Reindexar no duplica fragmentos.
