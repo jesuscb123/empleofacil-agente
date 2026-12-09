@@ -11,6 +11,10 @@ from deepagents._models import get_model_provider
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
+from empleofacil.application.agente.herramienta_borrador import (
+    NOMBRE_HERRAMIENTA_BORRADOR,
+    HerramientaBorrador,
+)
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.instrucciones import (
     INSTRUCCIONES_ORQUESTADOR,
@@ -40,7 +44,9 @@ def crear_agente_candidaturas(
     modelo: BaseChatModel,
     herramientas: HerramientasCandidaturas,
     memoria_conversacion: BaseCheckpointSaver,
+    herramienta_borrador: HerramientaBorrador | None = None,
 ):
+    """Sin herramienta_borrador el agente prepara cartas pero no crea borradores (útil sin Gmail)."""
     aplicar_perfil_sin_archivos(modelo)
     disponibles = herramientas.como_herramientas_langchain()
 
@@ -64,15 +70,21 @@ def crear_agente_candidaturas(
         tools=[disponibles["recuperar_datos_candidato"]],
     )
 
+    herramientas_orquestador = [
+        disponibles["buscar_ofertas"],
+        disponibles["obtener_oferta"],
+        disponibles["recuperar_datos_candidato"],
+    ]
+    if herramienta_borrador:
+        herramientas_orquestador.append(herramienta_borrador.como_herramienta_langchain())
+
     return create_deep_agent(
         model=modelo,
-        tools=[
-            disponibles["buscar_ofertas"],
-            disponibles["obtener_oferta"],
-            disponibles["recuperar_datos_candidato"],
-        ],
+        tools=herramientas_orquestador,
         system_prompt=INSTRUCCIONES_ORQUESTADOR,
         subagents=[redactor, verificador],
         checkpointer=memoria_conversacion,
+        # Decisión humana: el candidato aprueba o rechaza cada borrador antes de crearlo.
+        interrupt_on={NOMBRE_HERRAMIENTA_BORRADOR: {"allowed_decisions": ["approve", "reject"]}},
         name="agente-candidaturas-empleofacil",
     )

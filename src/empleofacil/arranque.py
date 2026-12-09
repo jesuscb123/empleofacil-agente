@@ -6,8 +6,11 @@ import httpx
 from langgraph.checkpoint.memory import InMemorySaver
 
 from empleofacil.application.agente.fabrica import crear_agente_candidaturas
+from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
-from empleofacil.config import ConfiguracionOpenRouter, cargar_credenciales_adzuna
+from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.config import ConfiguracionGmail, ConfiguracionOpenRouter, cargar_credenciales_adzuna
+from empleofacil.infrastructure.correo.gmail import ServicioBorradoresGmail, crear_cliente_gmail
 from empleofacil.domain.puertos import RepositorioOfertas
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
 from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
@@ -22,6 +25,7 @@ from empleofacil.infrastructure.rag.embeddings_e5 import crear_generador_e5
 RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
 RUTA_CATALOGO = RAIZ_PROYECTO / "data" / "ofertas" / "catalogo_ejemplo.json"
 RUTA_INDICE = RAIZ_PROYECTO / "data" / "indice"
+CARPETA_PRIVADA = RAIZ_PROYECTO / "data" / "privado"
 
 
 def construir_repositorio_ofertas(cliente_http: httpx.Client) -> RepositorioOfertas:
@@ -32,10 +36,31 @@ def construir_repositorio_ofertas(cliente_http: httpx.Client) -> RepositorioOfer
     return RepositorioOfertasCombinado(fuentes)
 
 
-def construir_agente(cliente_http: httpx.Client, configuracion_modelo: ConfiguracionOpenRouter):
+def construir_herramienta_borrador(
+    configuracion_gmail: ConfiguracionGmail | None, registro: RegistroOfertas
+) -> HerramientaBorrador | None:
+    if configuracion_gmail is None:
+        return None
+    servicio = ServicioBorradoresGmail(crear_cliente_gmail(configuracion_gmail.token_json))
+    return HerramientaBorrador(servicio, registro, configuracion_gmail.ruta_cv)
+
+
+def construir_agente(
+    cliente_http: httpx.Client,
+    configuracion_modelo: ConfiguracionOpenRouter,
+    configuracion_gmail: ConfiguracionGmail | None = None,
+):
     recuperador = AlmacenConocimientoChroma(
         crear_coleccion_persistente(RUTA_INDICE), crear_generador_e5()
     )
-    herramientas = HerramientasCandidaturas(construir_repositorio_ofertas(cliente_http), recuperador)
+    registro = RegistroOfertas()
+    herramientas = HerramientasCandidaturas(
+        construir_repositorio_ofertas(cliente_http), recuperador, registro
+    )
     modelo = crear_modelo_chat(configuracion_modelo)
-    return crear_agente_candidaturas(modelo, herramientas, InMemorySaver())
+    return crear_agente_candidaturas(
+        modelo,
+        herramientas,
+        InMemorySaver(),
+        construir_herramienta_borrador(configuracion_gmail, registro),
+    )

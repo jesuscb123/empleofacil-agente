@@ -43,5 +43,5 @@ class GeneradorEmbeddings(Protocol):
 
 class ServicioBorradores(Protocol):
     def crear_borrador(
-        self, carta: CartaPresentacion, ruta_cv: str, destinatario: str
+        self, carta: CartaPresentacion, ruta_cv: Path, destinatario: str
     ) -> BorradorCreado: ...

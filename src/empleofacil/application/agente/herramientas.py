@@ -2,6 +2,7 @@
 
 from langchain_core.tools import BaseTool, tool
 
+from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
 from empleofacil.domain.puertos import RecuperadorConocimiento, RepositorioOfertas
 
@@ -28,28 +29,27 @@ def formatear_fragmentos(fragmentos: list[FragmentoConocimiento]) -> str:
 
 
 class HerramientasCandidaturas:
-    """Construye las herramientas del agente a partir de los puertos inyectados.
-
-    Guarda las ofertas ya encontradas para que el agente pueda pedir el detalle por
-    identificador: Adzuna no permite consultar una oferta suelta.
-    """
+    """Construye las herramientas de búsqueda y consulta a partir de los puertos inyectados."""
 
     def __init__(
-        self, repositorio_ofertas: RepositorioOfertas, recuperador: RecuperadorConocimiento
+        self,
+        repositorio_ofertas: RepositorioOfertas,
+        recuperador: RecuperadorConocimiento,
+        registro: RegistroOfertas,
     ) -> None:
         self._repositorio_ofertas = repositorio_ofertas
         self._recuperador = recuperador
-        self._ofertas_encontradas: dict[str, OfertaEmpleo] = {}
+        self._registro = registro
 
     def buscar_ofertas(self, consulta: str, ubicacion: str | None = None) -> str:
         ofertas = self._repositorio_ofertas.buscar(consulta, ubicacion)
         if not ofertas:
             return "No hay ofertas para esa búsqueda. Prueba con términos más generales."
-        self._ofertas_encontradas.update({o.identificador: o for o in ofertas})
+        self._registro.recordar(ofertas)
         return "\n".join(formatear_resumen_oferta(oferta) for oferta in ofertas)
 
     def obtener_oferta(self, identificador: str) -> str:
-        oferta = self._ofertas_encontradas.get(identificador)
+        oferta = self._registro.obtener(identificador)
         if oferta is None:
             return f"No conozco la oferta {identificador}. Búscala antes con buscar_ofertas."
         return formatear_oferta_completa(oferta)

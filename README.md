@@ -68,3 +68,14 @@ Configurables en `.env` (ver `.env.example`):
 - `PRESUPUESTO_SESION_USD` (0,50 $ por defecto): antes de **cada** llamada al modelo, incluidas las de los subagentes, se corta la sesión si se ha superado. El gasto se mide de dos formas y se usa la mayor: sumando el coste que OpenRouter devuelve en cada respuesta (inmediato) y con el uso de la clave en `/key` (que puede ir con retraso e incluye a otros usuarios de la misma clave).
 - `OPENROUTER_MAX_TOKENS` (1500): tokens máximos por respuesta.
 - `PASOS_MAXIMOS_AGENTE` (40): pasos máximos del agente por turno.
+
+## Borrador en Gmail (acción autónoma)
+
+El agente crea la candidatura como **borrador** en Gmail (carta + CV adjunto). Nunca envía: el permiso que pide es solo `gmail.compose`. Antes de crearlo, el candidato ve la carta y la aprueba o la rechaza con comentarios (*human-in-the-loop* de DeepAgents).
+
+1. En Google Cloud: habilita la Gmail API, configura la pantalla de consentimiento (External, con tu cuenta de pruebas como test user) y crea un cliente OAuth de tipo **Desktop app**.
+2. Guarda el JSON como `data/privado/credentials.json`.
+3. Ejecuta `python scripts/autorizar_gmail.py` y acepta el permiso. Se guarda `data/privado/token_gmail.json`.
+4. El CV adjunto es el primer PDF de `data/privado/` (o el de `CV_RUTA` en `.env`).
+
+En el Space de Hugging Face, el token se pasa como secreto `GMAIL_TOKEN_JSON`.

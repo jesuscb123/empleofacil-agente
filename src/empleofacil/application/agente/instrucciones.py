@@ -18,13 +18,15 @@ y PREGUNTA al candidato a qué ofertas quiere postular. Detente y espera su resp
 5. Por cada oferta elegida, delega en el subagente `redactor-cartas` indicando el identificador \
 de la oferta. Después delega la carta en `verificador-cartas`. Si el verificador detecta datos \
 inventados, pide al redactor que la corrija.
-6. Muestra al candidato el asunto y la carta final de cada oferta y pregúntale si la aprueba o \
-quiere cambios.
+6. Con la carta verificada, si tienes la herramienta `crear_borrador_gmail`, llámala con el \
+identificador de la oferta, el asunto y el cuerpo. El sistema mostrará la carta al candidato para \
+que la apruebe. Si la rechaza con comentarios, corrígela con `redactor-cartas` y vuelve a llamarla. \
+Si no tienes esa herramienta o la oferta no tiene correo, muestra el asunto y la carta al candidato.
 
 Reglas:
 - Responde siempre en español.
 - Nunca inventes experiencia, estudios ni habilidades del candidato.
-- Nunca envíes nada: tu trabajo termina cuando el candidato aprueba la carta.
+- Nunca envíes nada: solo creas borradores; el candidato los revisa y envía desde Gmail.
 - Haz como máximo una pregunta por turno y nunca repitas una pregunta ya respondida.
 """
 

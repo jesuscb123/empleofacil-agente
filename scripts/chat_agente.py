@@ -22,14 +22,16 @@ import openai
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
+from langgraph.types import Command
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from empleofacil.arranque import construir_agente
+from empleofacil.arranque import CARPETA_PRIVADA, construir_agente
 from empleofacil.config import (
     ConfiguracionIncompletaError,
     ConfiguracionInvalidaError,
     LimitesGasto,
+    cargar_configuracion_gmail,
     cargar_configuracion_openrouter,
     cargar_limites_gasto,
 )
@@ -40,20 +42,18 @@ from empleofacil.infrastructure.llm.presupuesto import (
     MedidorGastoConservador,
     PresupuestoAgotadoError,
 )
+from empleofacil.presentation.aprobacion import decidir_acciones
 from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
 
 PALABRAS_SALIDA = {"salir", "exit", "quit"}
 
 
-def conversar_un_turno(agente, mensaje: str, configuracion_conversacion: dict) -> str:
-    """Ejecuta un turno mostrando el progreso y devuelve la última respuesta del orquestador."""
+def ejecutar_agente(agente, entrada, configuracion_conversacion: dict) -> str:
+    """Ejecuta el agente mostrando el progreso y devuelve la última respuesta del orquestador."""
     respuesta_final = ""
     inicio = time.monotonic()
     for espacio, actualizacion in agente.stream(
-        {"messages": [{"role": "user", "content": mensaje}]},
-        configuracion_conversacion,
-        stream_mode="updates",
-        subgraphs=True,
+        entrada, configuracion_conversacion, stream_mode="updates", subgraphs=True
     ):
         es_subagente = bool(espacio)
         for mensaje_agente in extraer_mensajes(actualizacion):
@@ -62,6 +62,17 @@ def conversar_un_turno(agente, mensaje: str, configuracion_conversacion: dict) -
             if not es_subagente and isinstance(mensaje_agente, AIMessage) and mensaje_agente.content:
                 respuesta_final = mensaje_agente.content
     return respuesta_final
+
+
+def conversar_un_turno(agente, mensaje: str, configuracion_conversacion: dict) -> str:
+    """Un turno completo: si el agente pide aprobación para un borrador, se la pide al candidato."""
+    respuesta = ejecutar_agente(
+        agente, {"messages": [{"role": "user", "content": mensaje}]}, configuracion_conversacion
+    )
+    while interrupciones := agente.get_state(configuracion_conversacion).interrupts:
+        decisiones = decidir_acciones(interrupciones[0].value, preguntar=input)
+        respuesta = ejecutar_agente(agente, Command(resume=decisiones), configuracion_conversacion)
+    return respuesta
 
 
 def leer_argumentos() -> argparse.Namespace:
@@ -96,7 +107,11 @@ def main() -> int:
         configuracion_modelo = dataclasses.replace(configuracion_modelo, modelo=argumentos.modelo)
 
     with httpx.Client(timeout=20) as cliente_http:
-        agente = construir_agente(cliente_http, configuracion_modelo)
+        configuracion_gmail = cargar_configuracion_gmail(CARPETA_PRIVADA)
+        if configuracion_gmail is None:
+            print("ℹ️  Gmail no configurado (falta el token o el CV en data/privado): "
+                  "el agente preparará cartas pero no creará borradores.")
+        agente = construir_agente(cliente_http, configuracion_modelo, configuracion_gmail)
         contador = ContadorCostePorLlamada()
         medidor_clave = MedidorGastoOpenRouter(configuracion_modelo, cliente_http)
         guardian = GuardianPresupuesto(

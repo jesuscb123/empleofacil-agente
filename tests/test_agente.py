@@ -4,6 +4,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from empleofacil.application.agente.fabrica import crear_agente_candidaturas
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
+from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
 
 OFERTA = OfertaEmpleo(
@@ -30,7 +31,7 @@ class RecuperadorEspia:
 
 
 def crear_herramientas():
-    return HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia())
+    return HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia(), RegistroOfertas())
 
 
 # --- Herramientas -------------------------------------------------------------
@@ -51,7 +52,7 @@ def test_obtener_oferta_solo_funciona_con_ofertas_ya_encontradas():
 
 def test_cada_herramienta_de_conocimiento_filtra_por_su_tipo():
     recuperador = RecuperadorEspia()
-    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), recuperador)
+    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), recuperador, RegistroOfertas())
 
     herramientas.recuperar_datos_candidato("python")
     herramientas.consultar_guia_cartas("saludo")
@@ -70,7 +71,7 @@ class ModeloGuionizado(FakeMessagesListChatModel):
 
 def test_el_agente_invoca_buscar_ofertas_y_responde():
     repositorio = RepositorioOfertasFijo()
-    herramientas = HerramientasCandidaturas(repositorio, RecuperadorEspia())
+    herramientas = HerramientasCandidaturas(repositorio, RecuperadorEspia(), RegistroOfertas())
     modelo = ModeloGuionizado(
         responses=[
             AIMessage(
@@ -110,3 +111,66 @@ def test_el_agente_no_ofrece_herramientas_de_archivos_ni_subagente_generico():
     assert ModeloQueRegistraHerramientas.herramientas_ofrecidas[0] == {
         "buscar_ofertas", "obtener_oferta", "recuperar_datos_candidato", "task"
     }
+
+
+# --- Borrador en Gmail --------------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+from langgraph.types import Command  # noqa: E402
+
+from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador  # noqa: E402
+from empleofacil.domain.modelos import BorradorCreado  # noqa: E402
+
+
+class ServicioBorradoresEspia:
+    def __init__(self) -> None:
+        self.borradores: list[tuple[str, str]] = []
+
+    def crear_borrador(self, carta, ruta_cv, destinatario):
+        self.borradores.append((carta.asunto, destinatario))
+        return BorradorCreado("borrador-1", destinatario)
+
+
+def crear_agente_con_borrador(servicio: ServicioBorradoresEspia):
+    registro = RegistroOfertas()
+    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia(), registro)
+    modelo = ModeloGuionizado(
+        responses=[
+            AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
+            AIMessage(
+                content="",
+                tool_calls=[{
+                    "name": "crear_borrador_gmail",
+                    "args": {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
+                    "id": "2",
+                }],
+            ),
+            AIMessage(content="Listo."),
+        ]
+    )
+    borrador = HerramientaBorrador(servicio, registro, Path("cv.pdf"))
+    return crear_agente_candidaturas(modelo, herramientas, InMemorySaver(), borrador)
+
+
+def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
+    servicio = ServicioBorradoresEspia()
+    agente = crear_agente_con_borrador(servicio)
+    configuracion = {"configurable": {"thread_id": "borrador"}}
+
+    agente.invoke({"messages": [{"role": "user", "content": "python"}]}, configuracion)
+    assert servicio.borradores == []
+    assert agente.get_state(configuracion).interrupts
+
+    agente.invoke(Command(resume={"decisions": [{"type": "approve"}]}), configuracion)
+    assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
+
+
+def test_sin_correo_de_contacto_no_se_crea_borrador():
+    registro = RegistroOfertas()
+    registro.recordar([OfertaEmpleo("x", "T", "E", "U", "D", "https://oferta")])
+    servicio = ServicioBorradoresEspia()
+
+    resultado = HerramientaBorrador(servicio, registro, Path("cv.pdf")).crear_borrador("x", "A", "C")
+
+    assert "https://oferta" in resultado and servicio.borradores == []

@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Mapping
 
 
@@ -95,3 +96,35 @@ def cargar_credenciales_adzuna(
     app_id = entorno.get("ADZUNA_APP_ID", "").strip()
     app_key = entorno.get("ADZUNA_APP_KEY", "").strip()
     return CredencialesAdzuna(app_id, app_key) if app_id and app_key else None
+
+
+NOMBRE_TOKEN_GMAIL = "token_gmail.json"
+
+
+@dataclass(frozen=True)
+class ConfiguracionGmail:
+    token_json: str
+    ruta_cv: Path
+
+
+def cargar_configuracion_gmail(
+    carpeta_privada: Path, entorno: Mapping[str, str] = os.environ
+) -> ConfiguracionGmail | None:
+    """Gmail es opcional: devuelve None si falta el token o el CV.
+
+    El token se lee de GMAIL_TOKEN_JSON (secreto del Space) o de data/privado/token_gmail.json.
+    El CV, de CV_RUTA o del primer PDF de data/privado.
+    """
+    token_json = entorno.get("GMAIL_TOKEN_JSON", "").strip()
+    ruta_token = carpeta_privada / NOMBRE_TOKEN_GMAIL
+    if not token_json and ruta_token.exists():
+        token_json = ruta_token.read_text(encoding="utf-8")
+
+    ruta_cv_configurada = entorno.get("CV_RUTA", "").strip()
+    ruta_cv = Path(ruta_cv_configurada) if ruta_cv_configurada else next(
+        iter(sorted(carpeta_privada.glob("*.pdf"))), None
+    )
+
+    if not token_json or ruta_cv is None or not ruta_cv.exists():
+        return None
+    return ConfiguracionGmail(token_json=token_json, ruta_cv=ruta_cv)
