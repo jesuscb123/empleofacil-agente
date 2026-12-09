@@ -58,4 +58,13 @@ Prueba en terminal (requiere haber indexado antes el CV):
 
 ```bash
 python scripts/chat_agente.py
+python scripts/chat_agente.py --modelo anthropic/claude-sonnet-5.5   # comparar otro modelo
 ```
+
+### Límites de gasto
+
+Configurables en `.env` (ver `.env.example`):
+
+- `PRESUPUESTO_SESION_USD` (0,50 $ por defecto): antes de **cada** llamada al modelo, incluidas las de los subagentes, se consulta el gasto de la clave en OpenRouter y se corta la sesión si se ha superado.
+- `OPENROUTER_MAX_TOKENS` (1500): tokens máximos por respuesta.
+- `PASOS_MAXIMOS_AGENTE` (40): pasos máximos del agente por turno.

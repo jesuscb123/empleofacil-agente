@@ -1,10 +1,17 @@
 """Conversa con el agente de candidaturas desde la terminal (antes de tener la interfaz Gradio).
 
-Muestra cada herramienta que usa el agente para que se vea en qué está trabajando.
+Muestra cada herramienta que usa el agente y lo gastado en la sesión. Antes de cada llamada
+al modelo comprueba el gasto y corta en cuanto se supera PRESUPUESTO_SESION_USD.
 Requisitos: .env con OpenRouter y haber ejecutado scripts/indexar_conocimiento.py.
-Uso: python scripts/chat_agente.py   (escribe "salir" para terminar)
+
+Uso:
+  python scripts/chat_agente.py                                   (modelo de OPENROUTER_MODEL)
+  python scripts/chat_agente.py --modelo anthropic/claude-sonnet-5.5   (para comparar modelos)
+Escribe "salir" para terminar.
 """
 
+import argparse
+import dataclasses
 import sys
 import time
 import uuid
@@ -14,11 +21,20 @@ import httpx
 import openai
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
+from langgraph.errors import GraphRecursionError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from empleofacil.arranque import construir_agente
-from empleofacil.config import ConfiguracionIncompletaError
+from empleofacil.config import (
+    ConfiguracionIncompletaError,
+    ConfiguracionInvalidaError,
+    LimitesGasto,
+    cargar_configuracion_openrouter,
+    cargar_limites_gasto,
+)
+from empleofacil.infrastructure.llm.openrouter import MedidorGastoOpenRouter
+from empleofacil.infrastructure.llm.presupuesto import GuardianPresupuesto, PresupuestoAgotadoError
 from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
 
 PALABRAS_SALIDA = {"salir", "exit", "quit"}
@@ -43,33 +59,64 @@ def conversar_un_turno(agente, mensaje: str, configuracion_conversacion: dict) -
     return respuesta_final
 
 
+def leer_argumentos() -> argparse.Namespace:
+    analizador = argparse.ArgumentParser(description="Chat de terminal con el agente de EmpleoFácil")
+    analizador.add_argument("--modelo", help="Id del modelo en OpenRouter; sustituye a OPENROUTER_MODEL")
+    return analizador.parse_args()
+
+
+def mostrar_gasto(guardian: GuardianPresupuesto, limites: LimitesGasto) -> None:
+    gasto = guardian.comprobar()
+    print(f"  💶 Gasto de la sesión: {gasto:.4f} $ de {limites.presupuesto_sesion_usd:.2f} $\n")
+
+
 def main() -> int:
     load_dotenv()
-    configuracion_conversacion = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    argumentos = leer_argumentos()
+    try:
+        configuracion_modelo = cargar_configuracion_openrouter()
+        limites = cargar_limites_gasto()
+    except (ConfiguracionIncompletaError, ConfiguracionInvalidaError) as error:
+        print(f"❌ {error}")
+        return 1
+    if argumentos.modelo:
+        configuracion_modelo = dataclasses.replace(configuracion_modelo, modelo=argumentos.modelo)
 
     with httpx.Client(timeout=20) as cliente_http:
-        try:
-            agente = construir_agente(cliente_http)
-        except ConfiguracionIncompletaError as error:
-            print(f"❌ {error}")
-            return 1
+        agente = construir_agente(cliente_http, configuracion_modelo)
+        guardian = GuardianPresupuesto(
+            MedidorGastoOpenRouter(configuracion_modelo, cliente_http), limites.presupuesto_sesion_usd
+        )
+        configuracion_conversacion = {
+            "configurable": {"thread_id": str(uuid.uuid4())},
+            "recursion_limit": limites.pasos_maximos_agente,
+            "callbacks": [guardian],
+        }
 
-        print("Asistente de EmpleoFácil. ¿Qué tipo de empleo buscas? (\"salir\" para terminar)\n")
+        print(f"Asistente de EmpleoFácil · modelo {configuracion_modelo.modelo}")
+        print("¿Qué tipo de empleo buscas? (\"salir\" para terminar)\n")
         while (mensaje := input("Tú: ").strip()).lower() not in PALABRAS_SALIDA:
             if not mensaje:
                 continue
             print("  · 🤔 pensando…", flush=True)
             try:
                 respuesta = conversar_un_turno(agente, mensaje, configuracion_conversacion)
+                print(f"\nEmpleoFácil: {respuesta}\n")
             except openai.APITimeoutError:
-                print("\n❌ El modelo no ha respondido a tiempo. Los modelos gratuitos a veces se saturan: "
-                      "prueba de nuevo o cambia OPENROUTER_MODEL en .env.\n")
-                continue
+                print("\n❌ El modelo no ha respondido a tiempo. Prueba de nuevo o cambia de modelo.\n")
             except openai.RateLimitError:
-                print("\n❌ Has alcanzado el límite de peticiones del modelo gratuito. "
-                      "Espera un poco o cambia OPENROUTER_MODEL en .env.\n")
-                continue
-            print(f"\nEmpleoFácil: {respuesta}\n")
+                print("\n❌ Límite de peticiones alcanzado. Espera un poco o cambia de modelo.\n")
+            except PresupuestoAgotadoError as error:
+                print(f"\n🛑 {error} Se ha cortado antes de la siguiente llamada al modelo.")
+                break
+            except GraphRecursionError:
+                print(f"\n❌ El agente ha superado {limites.pasos_maximos_agente} pasos en este turno y se ha "
+                      "detenido para no gastar de más (PASOS_MAXIMOS_AGENTE en .env).\n")
+            try:
+                mostrar_gasto(guardian, limites)
+            except PresupuestoAgotadoError as error:
+                print(f"🛑 {error} Sube PRESUPUESTO_SESION_USD en .env si quieres seguir.")
+                break
     return 0
 
 

@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from typing import Mapping
 
 
+class ConfiguracionInvalidaError(Exception):
+    """Una variable de entorno tiene un valor que no se puede interpretar."""
+
+
 class ConfiguracionIncompletaError(Exception):
     """Falta una o más variables de entorno obligatorias."""
 
@@ -25,6 +29,7 @@ class ConfiguracionOpenRouter:
     # Los modelos gratuitos pueden quedarse en cola: mejor fallar con un error claro que colgarse.
     segundos_espera_maximos: int = 90
     reintentos: int = 1
+    max_tokens_respuesta: int = 1500
 
 
 def cargar_configuracion_openrouter(
@@ -42,7 +47,39 @@ def cargar_configuracion_openrouter(
     if faltantes:
         raise ConfiguracionIncompletaError(faltantes)
 
-    return ConfiguracionOpenRouter(api_key=api_key, modelo=modelo)
+    return ConfiguracionOpenRouter(
+        api_key=api_key,
+        modelo=modelo,
+        max_tokens_respuesta=leer_numero(entorno, "OPENROUTER_MAX_TOKENS", 1500, int),
+    )
+
+
+@dataclass(frozen=True)
+class LimitesGasto:
+    """Topes para no consumir el saldo de golpe al probar modelos de pago."""
+
+    presupuesto_sesion_usd: float
+    pasos_maximos_agente: int
+
+
+def cargar_limites_gasto(entorno: Mapping[str, str] = os.environ) -> LimitesGasto:
+    return LimitesGasto(
+        presupuesto_sesion_usd=leer_numero(entorno, "PRESUPUESTO_SESION_USD", 0.50, float),
+        pasos_maximos_agente=leer_numero(entorno, "PASOS_MAXIMOS_AGENTE", 40, int),
+    )
+
+
+def leer_numero(entorno: Mapping[str, str], nombre: str, por_defecto, tipo):
+    valor = entorno.get(nombre, "").strip()
+    if not valor:
+        return por_defecto
+    try:
+        numero = tipo(valor)
+    except ValueError as error:
+        raise ConfiguracionInvalidaError(f"{nombre} debe ser un número (valor actual: {valor!r}).") from error
+    if numero <= 0:
+        raise ConfiguracionInvalidaError(f"{nombre} debe ser mayor que cero.")
+    return numero
 
 
 @dataclass(frozen=True)

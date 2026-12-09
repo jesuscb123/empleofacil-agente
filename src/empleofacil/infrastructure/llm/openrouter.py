@@ -17,6 +17,7 @@ def crear_modelo_chat(configuracion: ConfiguracionOpenRouter) -> ChatOpenAI:
         base_url=configuracion.url_base,
         timeout=configuracion.segundos_espera_maximos,
         max_retries=configuracion.reintentos,
+        max_tokens=configuracion.max_tokens_respuesta,
     )
 
 
@@ -32,3 +33,18 @@ def consultar_estado_clave(
         raise ClaveOpenRouterInvalidaError("La clave de OpenRouter no es válida.")
     respuesta.raise_for_status()
     return respuesta.json()["data"]
+
+
+class MedidorGastoOpenRouter:
+    """Mide lo gastado desde que se crea, comparando el uso acumulado de la clave en OpenRouter."""
+
+    def __init__(self, configuracion: ConfiguracionOpenRouter, cliente_http: httpx.Client) -> None:
+        self._configuracion = configuracion
+        self._cliente_http = cliente_http
+        self._uso_inicial = self._uso_actual()
+
+    def gasto_desde_inicio(self) -> float:
+        return self._uso_actual() - self._uso_inicial
+
+    def _uso_actual(self) -> float:
+        return float(consultar_estado_clave(self._configuracion, self._cliente_http).get("usage") or 0)

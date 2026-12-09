@@ -1,3 +1,4 @@
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
@@ -19,3 +20,19 @@ def test_extrae_mensajes_ignorando_nodos_sin_mensajes():
     mensaje = AIMessage(content="hola")
 
     assert extraer_mensajes({"model": {"messages": [mensaje]}, "middleware": None}) == [mensaje]
+
+
+import httpx  # noqa: E402
+
+from empleofacil.config import ConfiguracionOpenRouter  # noqa: E402
+from empleofacil.infrastructure.llm.openrouter import MedidorGastoOpenRouter  # noqa: E402
+
+
+def test_medidor_de_gasto_resta_el_uso_inicial_de_la_clave():
+    usos = iter([1.20, 1.35])
+    cliente = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"data": {"usage": next(usos)}}))
+    )
+    medidor = MedidorGastoOpenRouter(ConfiguracionOpenRouter("clave", "modelo"), cliente)
+
+    assert medidor.gasto_desde_inicio() == pytest.approx(0.15)
