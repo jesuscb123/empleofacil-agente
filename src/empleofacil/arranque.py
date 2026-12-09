@@ -17,7 +17,11 @@ from empleofacil.config import (
 )
 from empleofacil.infrastructure.observabilidad.anonimizador import AnonimizadorDatosPersonales
 from empleofacil.infrastructure.observabilidad.trazas import Trazador, TrazadorLangfuse, TrazadorNulo
-from empleofacil.infrastructure.correo.gmail import ServicioBorradoresGmail, crear_cliente_gmail
+from empleofacil.infrastructure.correo.gmail import (
+    ErrorGmail,
+    ServicioBorradoresGmail,
+    crear_cliente_gmail,
+)
 from empleofacil.domain.puertos import RepositorioOfertas
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
 from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
@@ -107,9 +111,7 @@ def construir_fabrica_sesiones(
     limites: LimitesSesion,
 ) -> FabricaSesiones:
     """Composición para el Space: cada visitante sube su CV y obtiene una sesión aislada."""
-    servicio_borradores = (
-        ServicioBorradoresGmail(crear_cliente_gmail(token_gmail)) if token_gmail else None
-    )
+    servicio_borradores, aviso_gmail = construir_servicio_borradores(token_gmail)
     return FabricaSesiones(
         modelo=crear_modelo_chat(configuracion_modelo),
         embeddings=crear_generador_e5(),
@@ -118,4 +120,18 @@ def construir_fabrica_sesiones(
         trazador=construir_trazador(configuracion_trazas),
         rutas_documentacion_empresa=sorted(CARPETA_CONOCIMIENTO_EMPRESA.glob("*.md")),
         limites=limites,
+        aviso_gmail=aviso_gmail,
     )
+
+
+def construir_servicio_borradores(
+    token_gmail: str | None,
+) -> tuple[ServicioBorradoresGmail | None, str | None]:
+    """Un token ausente o roto no debe tumbar el Space: se arranca sin Gmail y se explica por qué."""
+    if not token_gmail:
+        return None, "Gmail no está configurado (falta el secreto GMAIL_TOKEN_JSON)."
+    try:
+        return ServicioBorradoresGmail(crear_cliente_gmail(token_gmail)), None
+    except ErrorGmail as error:
+        print(f"⚠️  {error}")
+        return None, str(error)

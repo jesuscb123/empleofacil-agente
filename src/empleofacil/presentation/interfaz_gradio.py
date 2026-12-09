@@ -84,7 +84,11 @@ class InterfazCandidaturas:
         if not ruta_cv:
             return None, "Sube tu CV en PDF para empezar.", []
         sesion = self._fabrica.crear_sesion(Path(ruta_cv))
-        aviso_gmail = "" if sesion.puede_crear_borradores else " (Gmail no está configurado: solo se prepararán cartas)"
+        aviso_gmail = (
+            ""
+            if sesion.puede_crear_borradores
+            else f" ⚠️ Solo se prepararán cartas, sin borrador: {self._fabrica.aviso_gmail or 'Gmail no está configurado.'}"
+        )
         estado = f"✅ CV cargado: {sesion.indexacion.fragmentos} fragmentos indexados{aviso_gmail}."
         return sesion, estado, []
 

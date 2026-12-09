@@ -61,6 +61,7 @@ class FabricaSesiones:
         trazador: Trazador,
         rutas_documentacion_empresa: list[Path],
         limites: LimitesSesion,
+        aviso_gmail: str | None = None,
     ) -> None:
         self._modelo = modelo
         self._embeddings = embeddings
@@ -69,6 +70,7 @@ class FabricaSesiones:
         self._trazador = trazador
         self._rutas_documentacion_empresa = rutas_documentacion_empresa
         self._limites = limites
+        self.aviso_gmail = aviso_gmail  # Por qué no hay borradores, si no los hay.
         self._cliente_chroma = chromadb.EphemeralClient()
         self._contador_total = ContadorCostePorLlamada()
         self._guardian_total = GuardianPresupuesto(self._contador_total, limites.presupuesto_total_usd)

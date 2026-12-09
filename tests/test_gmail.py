@@ -47,3 +47,22 @@ def test_crea_borrador_con_destinatario_asunto_cuerpo_y_cv_adjunto(tmp_path: Pat
     adjuntos = [parte for parte in correo.walk() if parte.get_filename()]
     assert [(a.get_filename(), a.get_content_type()) for a in adjuntos] == [("cv.pdf", "application/pdf")]
     assert adjuntos[0].get_payload(decode=True) == b"%PDF-1.4 contenido"
+
+
+import pytest  # noqa: E402
+
+from empleofacil.arranque import construir_servicio_borradores  # noqa: E402
+
+
+@pytest.mark.parametrize("token", ['{"token": "solo-el-acceso"}', "esto no es json"])
+def test_un_token_de_gmail_roto_no_tumba_la_app(token):
+    servicio, aviso = construir_servicio_borradores(token)
+
+    assert servicio is None
+    assert "token_gmail.json" in aviso
+
+
+def test_sin_token_se_explica_que_falta_el_secreto():
+    servicio, aviso = construir_servicio_borradores(None)
+
+    assert servicio is None and "GMAIL_TOKEN_JSON" in aviso

@@ -44,7 +44,13 @@ class ServicioBorradoresGmail:
 
 def crear_cliente_gmail(token_json: str) -> Any:
     """Crea el cliente a partir del token generado por scripts/autorizar_gmail.py."""
-    credenciales = Credentials.from_authorized_user_info(json.loads(token_json), PERMISOS_GMAIL)
+    try:
+        credenciales = Credentials.from_authorized_user_info(json.loads(token_json), PERMISOS_GMAIL)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ErrorGmail(
+            "El token de Gmail no tiene el formato esperado: copia el contenido COMPLETO de "
+            f"data/privado/token_gmail.json ({error})."
+        ) from error
     if not credenciales.valid:
         if not (credenciales.expired and credenciales.refresh_token):
             raise ErrorGmail("El token de Gmail no es válido. Ejecuta scripts/autorizar_gmail.py.")
