@@ -60,3 +60,10 @@ def crear_coleccion_persistente(ruta_indice: Path) -> Collection:
     return cliente.get_or_create_collection(
         NOMBRE_COLECCION, embedding_function=None, metadata={"hnsw:space": "cosine"}
     )
+
+
+def crear_coleccion_temporal(cliente: chromadb.ClientAPI, identificador_sesion: str) -> Collection:
+    """Colección en memoria para una sesión del Space: el CV de cada visitante no se guarda en disco."""
+    return cliente.create_collection(
+        f"sesion-{identificador_sesion}", embedding_function=None, metadata={"hnsw:space": "cosine"}
+    )

@@ -28,6 +28,7 @@ from empleofacil.infrastructure.rag.almacen_chroma import (
     crear_coleccion_persistente,
 )
 from empleofacil.infrastructure.rag.embeddings_e5 import crear_generador_e5
+from empleofacil.sesiones import FabricaSesiones, LimitesSesion
 
 class IndiceVacioError(Exception):
     def __init__(self) -> None:
@@ -39,6 +40,7 @@ class IndiceVacioError(Exception):
 
 RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
 RUTA_CATALOGO = RAIZ_PROYECTO / "data" / "ofertas" / "catalogo_ejemplo.json"
+CARPETA_CONOCIMIENTO_EMPRESA = RAIZ_PROYECTO / "data" / "conocimiento"
 RUTA_INDICE = RAIZ_PROYECTO / "data" / "indice"
 CARPETA_PRIVADA = RAIZ_PROYECTO / "data" / "privado"
 
@@ -95,3 +97,25 @@ def construir_trazador(configuracion: ConfiguracionTrazas | None) -> Trazador:
         mask=AnonimizadorDatosPersonales(configuracion.terminos_privados),
     )
     return TrazadorLangfuse(cliente, configuracion.trazas_publicas)
+
+
+def construir_fabrica_sesiones(
+    cliente_http: httpx.Client,
+    configuracion_modelo: ConfiguracionOpenRouter,
+    token_gmail: str | None,
+    configuracion_trazas: ConfiguracionTrazas | None,
+    limites: LimitesSesion,
+) -> FabricaSesiones:
+    """Composición para el Space: cada visitante sube su CV y obtiene una sesión aislada."""
+    servicio_borradores = (
+        ServicioBorradoresGmail(crear_cliente_gmail(token_gmail)) if token_gmail else None
+    )
+    return FabricaSesiones(
+        modelo=crear_modelo_chat(configuracion_modelo),
+        embeddings=crear_generador_e5(),
+        repositorio_ofertas=construir_repositorio_ofertas(cliente_http),
+        servicio_borradores=servicio_borradores,
+        trazador=construir_trazador(configuracion_trazas),
+        rutas_documentacion_empresa=sorted(CARPETA_CONOCIMIENTO_EMPRESA.glob("*.md")),
+        limites=limites,
+    )

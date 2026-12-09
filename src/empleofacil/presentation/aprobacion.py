@@ -13,22 +13,27 @@ def describir_borrador(argumentos: dict) -> str:
     )
 
 
-def decidir_acciones(
-    solicitud: dict, preguntar: Callable[[str], str], mostrar: Callable[[str], None] = print
-) -> dict:
-    """Convierte una interrupción del agente en las decisiones del candidato.
+def decision_aprobar() -> dict:
+    return {"type": "approve"}
 
-    `preguntar` y `mostrar` se inyectan para poder usar la terminal, Gradio o un test.
+
+def decision_rechazar(motivo: str) -> dict:
+    return {"type": "reject", "message": motivo.strip() or "El candidato no aprueba la carta."}
+
+
+def decidir_acciones(
+    acciones: list[dict], preguntar: Callable[[str], str], mostrar: Callable[[str], None] = print
+) -> list[dict]:
+    """Pregunta al candidato por cada acción pendiente (versión de terminal).
+
+    `preguntar` y `mostrar` se inyectan para poder probarlo sin teclado.
     """
     decisiones = []
-    for accion in solicitud["action_requests"]:
+    for accion in acciones:
         mostrar(describir_borrador(accion["args"]))
         respuesta = preguntar("¿Creo este borrador en Gmail? (s/n): ").strip().lower()
         if respuesta in RESPUESTAS_AFIRMATIVAS:
-            decisiones.append({"type": "approve"})
+            decisiones.append(decision_aprobar())
         else:
-            motivo = preguntar("¿Qué quieres cambiar de la carta? ").strip()
-            decisiones.append(
-                {"type": "reject", "message": motivo or "El candidato no aprueba la carta."}
-            )
-    return {"decisions": decisiones}
+            decisiones.append(decision_rechazar(preguntar("¿Qué quieres cambiar de la carta? ")))
+    return decisiones

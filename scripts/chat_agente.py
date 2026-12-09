@@ -15,14 +15,13 @@ import dataclasses
 import sys
 import time
 import uuid
+from typing import Iterator
 from pathlib import Path
 
 import httpx
 import openai
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage
 from langgraph.errors import GraphRecursionError
-from langgraph.types import Command
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -31,6 +30,12 @@ from empleofacil.arranque import (
     IndiceVacioError,
     construir_agente,
     construir_trazador,
+)
+from empleofacil.application.conversacion import (
+    ConversacionCandidatura,
+    EventoAprobacionPendiente,
+    EventoConversacion,
+    EventoMensaje,
 )
 from empleofacil.config import (
     ConfiguracionIncompletaError,
@@ -49,36 +54,29 @@ from empleofacil.infrastructure.llm.presupuesto import (
     PresupuestoAgotadoError,
 )
 from empleofacil.presentation.aprobacion import decidir_acciones
-from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
+from empleofacil.presentation.progreso import describir_mensaje
 
 PALABRAS_SALIDA = {"salir", "exit", "quit"}
 
 
-def ejecutar_agente(agente, entrada, configuracion_conversacion: dict) -> str:
-    """Ejecuta el agente mostrando el progreso y devuelve la última respuesta del orquestador."""
-    respuesta_final = ""
+def mostrar_eventos(eventos: Iterator[EventoConversacion]) -> EventoConversacion:
+    """Imprime el progreso y devuelve el evento final (respuesta o aprobación pendiente)."""
     inicio = time.monotonic()
-    for espacio, actualizacion in agente.stream(
-        entrada, configuracion_conversacion, stream_mode="updates", subgraphs=True
-    ):
-        es_subagente = bool(espacio)
-        for mensaje_agente in extraer_mensajes(actualizacion):
-            for linea in describir_mensaje(mensaje_agente, es_subagente):
-                print(f"{linea}   [{time.monotonic() - inicio:.0f}s]", flush=True)
-            if not es_subagente and isinstance(mensaje_agente, AIMessage) and mensaje_agente.content:
-                respuesta_final = mensaje_agente.content
-    return respuesta_final
+    for evento in eventos:
+        if not isinstance(evento, EventoMensaje):
+            return evento
+        for linea in describir_mensaje(evento.mensaje, evento.es_subagente):
+            print(f"{linea}   [{time.monotonic() - inicio:.0f}s]", flush=True)
+    raise RuntimeError("La conversación terminó sin respuesta")
 
 
-def conversar_un_turno(agente, mensaje: str, configuracion_conversacion: dict) -> str:
+def conversar_un_turno(conversacion: ConversacionCandidatura, mensaje: str) -> str:
     """Un turno completo: si el agente pide aprobación para un borrador, se la pide al candidato."""
-    respuesta = ejecutar_agente(
-        agente, {"messages": [{"role": "user", "content": mensaje}]}, configuracion_conversacion
-    )
-    while interrupciones := agente.get_state(configuracion_conversacion).interrupts:
-        decisiones = decidir_acciones(interrupciones[0].value, preguntar=input)
-        respuesta = ejecutar_agente(agente, Command(resume=decisiones), configuracion_conversacion)
-    return respuesta
+    final = mostrar_eventos(conversacion.enviar(mensaje))
+    while isinstance(final, EventoAprobacionPendiente):
+        decisiones = decidir_acciones(final.acciones, preguntar=input)
+        final = mostrar_eventos(conversacion.resolver_aprobacion(decisiones))
+    return final.texto
 
 
 def leer_argumentos() -> argparse.Namespace:
@@ -134,12 +132,12 @@ def main() -> int:
         if configuracion_trazas is None:
             print("ℹ️  Langfuse no configurado: no se guardarán trazas.")
         trazador = construir_trazador(configuracion_trazas)
-        id_sesion = str(uuid.uuid4())
-        configuracion_conversacion = {
-            "configurable": {"thread_id": id_sesion},
-            "recursion_limit": limites.pasos_maximos_agente,
-            "callbacks": [contador, guardian, *trazador.callbacks()],
-        }
+        conversacion = ConversacionCandidatura(
+            agente,
+            id_sesion=str(uuid.uuid4()),
+            callbacks=[contador, guardian, *trazador.callbacks()],
+            pasos_maximos=limites.pasos_maximos_agente,
+        )
 
         print(f"Asistente de EmpleoFácil · modelo {configuracion_modelo.modelo}")
         print("¿Qué tipo de empleo buscas? (\"salir\" para terminar)\n")
@@ -148,8 +146,8 @@ def main() -> int:
                 continue
             print("  · 🤔 pensando…", flush=True)
             try:
-                with trazador.turno(id_sesion, mensaje):
-                    respuesta = conversar_un_turno(agente, mensaje, configuracion_conversacion)
+                with trazador.turno(conversacion.id_sesion, mensaje):
+                    respuesta = conversar_un_turno(conversacion, mensaje)
                 print(f"\nEmpleoFácil: {respuesta}\n")
                 if url_traza := trazador.url_ultima_traza():
                     print(f"  🔍 Traza: {url_traza}")

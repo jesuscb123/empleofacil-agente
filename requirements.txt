@@ -1,3 +1,5 @@
+# Torch solo CPU (el Space gratuito no tiene GPU y así la imagen pesa mucho menos).
+--extra-index-url https://download.pytorch.org/whl/cpu
 langchain-openai>=0.3
 langchain-text-splitters>=0.3
 python-dotenv>=1.0
@@ -9,4 +11,5 @@ deepagents>=0.7,<0.8
 google-api-python-client>=2.100
 google-auth-oauthlib>=1.2
 langfuse>=5.0,<6
+gradio>=6.0,<7
 pytest>=8.0

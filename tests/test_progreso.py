@@ -1,7 +1,8 @@
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
-from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
+from empleofacil.application.conversacion import extraer_mensajes
+from empleofacil.presentation.progreso import describir_mensaje
 
 
 def test_describe_las_llamadas_a_herramientas_y_sus_resultados():

@@ -1,3 +1,16 @@
+---
+title: EmpleoFácil · Asistente de candidaturas
+emoji: 💼
+colorFrom: blue
+colorTo: green
+sdk: gradio
+sdk_version: 6.33.0
+python_version: "3.12"
+app_file: app.py
+pinned: false
+short_description: Agente que busca ofertas y prepara borradores de candidatura
+---
+
 # EmpleoFácil · Agente de candidaturas
 
 Agente que busca ofertas de empleo, redacta una carta de presentación adaptada con el CV del candidato (RAG) y deja un borrador en Gmail con el CV adjunto. El candidato revisa y envía.
@@ -88,3 +101,19 @@ Cada turno del chat genera una traza en Langfuse (agrupadas por sesión) con las
 - Lo que indiques en `DATOS_PRIVADOS_TRAZAS` (por ejemplo, tu nombre completo y tu dirección), sin importar tildes, mayúsculas o si aparecen como `Nombre_Apellido` en un nombre de archivo → `[DATO_PRIVADO]`.
 
 El chat muestra el enlace a la traza de cada turno.
+
+## Interfaz web y Space de Hugging Face
+
+`python app.py` abre la interfaz Gradio en local (http://127.0.0.1:7860). Cada visitante sube su CV, que se indexa solo en memoria para su sesión, y conversa con el agente. Antes de crear el borrador, la carta aparece con los botones **Crear borrador** y **Pedir cambios**.
+
+### Secretos del Space (Settings → Variables and secrets)
+
+| Secreto | Para qué |
+| --- | --- |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Modelo de lenguaje |
+| `CLAVE_ACCESO` | Contraseña de la demo (cualquier usuario) |
+| `PRESUPUESTO_TOTAL_USD` | Tope de gasto sumando todas las sesiones (5 $ por defecto) |
+| `PRESUPUESTO_SESION_USD` | Tope por sesión (0,50 $ por defecto) |
+| `GMAIL_TOKEN_JSON` | Contenido de `data/privado/token_gmail.json` |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, `DATOS_PRIVADOS_TRAZAS` | Trazas anonimizadas |
+| `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Opcional: ofertas reales |

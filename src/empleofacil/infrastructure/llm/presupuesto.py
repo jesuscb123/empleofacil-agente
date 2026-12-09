@@ -1,5 +1,6 @@
 """Control del gasto: mide lo consumido y corta las llamadas al modelo al superar el presupuesto."""
 
+import threading
 from typing import Any, Protocol
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -29,14 +30,19 @@ def extraer_coste(uso: dict) -> float:
 
 
 class ContadorCostePorLlamada(BaseCallbackHandler):
-    """Suma el coste que devuelve cada respuesta del modelo. Es inmediato y solo cuenta esta sesión."""
+    """Suma el coste que devuelve cada respuesta del modelo. Es inmediato.
+
+    Una instancia por sesión mide esa sesión; una compartida por todas mide el gasto total del Space.
+    """
 
     def __init__(self) -> None:
         self._gasto = 0.0
+        self._cerrojo = threading.Lock()  # En el Space varias sesiones suman a la vez.
 
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         uso = (response.llm_output or {}).get("token_usage") or {}
-        self._gasto += extraer_coste(uso)
+        with self._cerrojo:
+            self._gasto += extraer_coste(uso)
 
     def gasto_desde_inicio(self) -> float:
         return self._gasto

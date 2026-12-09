@@ -107,19 +107,23 @@ class ConfiguracionGmail:
     ruta_cv: Path
 
 
+def cargar_token_gmail(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> str | None:
+    """Token de GMAIL_TOKEN_JSON (secreto del Space) o de data/privado/token_gmail.json."""
+    token_json = entorno.get("GMAIL_TOKEN_JSON", "").strip()
+    ruta_token = carpeta_privada / NOMBRE_TOKEN_GMAIL
+    if not token_json and ruta_token.exists():
+        token_json = ruta_token.read_text(encoding="utf-8")
+    return token_json or None
+
+
 def cargar_configuracion_gmail(
     carpeta_privada: Path, entorno: Mapping[str, str] = os.environ
 ) -> ConfiguracionGmail | None:
     """Gmail es opcional: devuelve None si falta el token o el CV.
 
-    El token se lee de GMAIL_TOKEN_JSON (secreto del Space) o de data/privado/token_gmail.json.
-    El CV, de CV_RUTA o del primer PDF de data/privado.
+    El CV se toma de CV_RUTA o del primer PDF de data/privado.
     """
-    token_json = entorno.get("GMAIL_TOKEN_JSON", "").strip()
-    ruta_token = carpeta_privada / NOMBRE_TOKEN_GMAIL
-    if not token_json and ruta_token.exists():
-        token_json = ruta_token.read_text(encoding="utf-8")
-
+    token_json = cargar_token_gmail(carpeta_privada, entorno)
     ruta_cv_configurada = entorno.get("CV_RUTA", "").strip()
     ruta_cv = Path(ruta_cv_configurada) if ruta_cv_configurada else next(
         iter(sorted(carpeta_privada.glob("*.pdf"))), None
@@ -128,6 +132,21 @@ def cargar_configuracion_gmail(
     if not token_json or ruta_cv is None or not ruta_cv.exists():
         return None
     return ConfiguracionGmail(token_json=token_json, ruta_cv=ruta_cv)
+
+
+@dataclass(frozen=True)
+class ConfiguracionSpace:
+    """Protecciones del Space público de Hugging Face."""
+
+    clave_acceso: str | None  # Sin clave, cualquiera con el enlace puede usarlo.
+    presupuesto_total_usd: float  # Tope de gasto sumando todas las sesiones del Space.
+
+
+def cargar_configuracion_space(entorno: Mapping[str, str] = os.environ) -> ConfiguracionSpace:
+    return ConfiguracionSpace(
+        clave_acceso=entorno.get("CLAVE_ACCESO", "").strip() or None,
+        presupuesto_total_usd=leer_numero(entorno, "PRESUPUESTO_TOTAL_USD", 5.0, float),
+    )
 
 
 @dataclass(frozen=True)

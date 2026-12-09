@@ -7,17 +7,6 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 LONGITUD_MAXIMA_RESULTADO = 120
 
 
-def extraer_mensajes(actualizacion: dict) -> list[BaseMessage]:
-    mensajes: list[BaseMessage] = []
-    for datos_nodo in actualizacion.values():
-        if not isinstance(datos_nodo, dict):
-            continue
-        contenido = datos_nodo.get("messages", [])
-        # Algunos nodos envuelven la lista en un objeto con atributo "value".
-        mensajes.extend(getattr(contenido, "value", contenido))
-    return mensajes
-
-
 def describir_mensaje(mensaje: BaseMessage, es_subagente: bool) -> Iterator[str]:
     sangria = "    ↳ " if es_subagente else "  · "
     if isinstance(mensaje, AIMessage):
