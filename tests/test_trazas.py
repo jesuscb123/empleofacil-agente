@@ -41,3 +41,19 @@ def test_el_cliente_de_langfuse_recibe_el_anonimizador():
 
     assert isinstance(trazador, TrazadorLangfuse)
     trazador.cerrar()
+
+
+def test_si_langfuse_rechaza_las_credenciales_el_turno_sigue_sin_enlace(monkeypatch):
+    from langfuse.api.commons.errors.unauthorized_error import UnauthorizedError
+
+    def rechazar(**_):
+        raise UnauthorizedError(body={"message": "Invalid credentials"})
+
+    cliente = Langfuse(public_key="pk-prueba", secret_key="sk-prueba", tracing_enabled=False)
+    monkeypatch.setattr(cliente, "get_trace_url", rechazar)
+    trazador = TrazadorLangfuse(cliente, trazas_publicas=True)
+
+    with trazador.turno("sesion-1", "hola"):
+        pass
+
+    assert trazador.url_ultima_traza() is None

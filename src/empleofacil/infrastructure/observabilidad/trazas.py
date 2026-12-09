@@ -3,10 +3,16 @@
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from typing import Iterator, Protocol
 
+import logging
+
 import httpx
 from langchain_core.callbacks import BaseCallbackHandler
 from langfuse import Langfuse, propagate_attributes
+from langfuse.api.core.api_error import ApiError
 from langfuse.langchain import CallbackHandler
+
+
+registro = logging.getLogger(__name__)
 
 
 class Trazador(Protocol):
@@ -67,7 +73,8 @@ class TrazadorLangfuse:
         try:
             # Langfuse consulta el proyecto por red para montar la URL; si falla, el chat sigue.
             return self._cliente.get_trace_url(trace_id=self._id_ultima_traza)
-        except httpx.HTTPError:
+        except (httpx.HTTPError, ApiError) as error:
+            registro.warning("No se pudo obtener la URL de la traza de Langfuse: %s", error)
             return None
 
     def cerrar(self) -> None:
