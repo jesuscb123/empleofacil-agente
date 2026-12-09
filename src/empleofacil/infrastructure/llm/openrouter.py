@@ -15,6 +15,8 @@ def crear_modelo_chat(configuracion: ConfiguracionOpenRouter) -> ChatOpenAI:
         model=configuracion.modelo,
         api_key=configuracion.api_key,
         base_url=configuracion.url_base,
+        timeout=configuracion.segundos_espera_maximos,
+        max_retries=configuracion.reintentos,
     )
 
 

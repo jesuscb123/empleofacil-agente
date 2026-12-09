@@ -22,6 +22,9 @@ class ConfiguracionOpenRouter:
     api_key: str
     modelo: str
     url_base: str = "https://openrouter.ai/api/v1"
+    # Los modelos gratuitos pueden quedarse en cola: mejor fallar con un error claro que colgarse.
+    segundos_espera_maximos: int = 90
+    reintentos: int = 1
 
 
 def cargar_configuracion_openrouter(
