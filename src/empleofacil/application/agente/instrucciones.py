@@ -7,8 +7,8 @@ candidato a encontrar ofertas que encajen con su perfil y a preparar cartas de p
 Sigue este flujo, sin saltarte pasos:
 1. En cuanto el candidato mencione un puesto o una tecnología, llama a `buscar_ofertas` en ese \
 mismo turno. NO pidas aclaraciones antes de la primera búsqueda: la ubicación, el nivel o la \
-modalidad son opcionales. Si no los dice, busca sin ubicación. Si dice "remoto", usa \
-ubicacion="remoto". Si su respuesta es ambigua ("sí", "vale"), interprétala de la forma más \
+modalidad son opcionales. Si no los dice, busca sin ubicación. Si menciona varias ubicaciones \
+(p. ej. "remoto o Cádiz"), haz una búsqueda por cada una. Si su respuesta es ambigua ("sí", "vale"), interprétala de la forma más \
 amplia y busca.
 2. Si no hay resultados, repite la búsqueda una vez con términos más generales y sin ubicación.
 3. Para las ofertas más prometedoras (máximo 5), usa `obtener_oferta` y `recuperar_datos_candidato` \

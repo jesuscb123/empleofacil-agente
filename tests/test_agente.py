@@ -89,3 +89,24 @@ def test_el_agente_invoca_buscar_ofertas_y_responde():
 
     assert repositorio.consultas == [("python", None)]
     assert "¿A cuál quieres postular?" in resultado["messages"][-1].content
+
+
+class ModeloQueRegistraHerramientas(ModeloGuionizado):
+    herramientas_ofrecidas: list[set[str]] = []
+
+    def bind_tools(self, tools, **kwargs):
+        nombres = {t["name"] if isinstance(t, dict) else t.name for t in tools}
+        ModeloQueRegistraHerramientas.herramientas_ofrecidas.append(nombres)
+        return self
+
+
+def test_el_agente_no_ofrece_herramientas_de_archivos_ni_subagente_generico():
+    ModeloQueRegistraHerramientas.herramientas_ofrecidas = []
+    modelo = ModeloQueRegistraHerramientas(responses=[AIMessage(content="¿Qué buscas?")])
+    agente = crear_agente_candidaturas(modelo, crear_herramientas(), InMemorySaver())
+
+    agente.invoke({"messages": [{"role": "user", "content": "hola"}]}, {"configurable": {"thread_id": "t"}})
+
+    assert ModeloQueRegistraHerramientas.herramientas_ofrecidas[0] == {
+        "buscar_ofertas", "obtener_oferta", "recuperar_datos_candidato", "task"
+    }
