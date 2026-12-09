@@ -1,8 +1,13 @@
-"""Punto de entrada del Space de Hugging Face (también se puede ejecutar en local: python app.py)."""
+"""Punto de entrada del Space de Hugging Face (también se puede ejecutar en local: python app.py).
+
+Gradio en los Spaces busca una variable `demo` a nivel de módulo; si no la encuentra, la app se
+detiene nada más arrancar. Por eso la página se construye fuera de cualquier función.
+"""
 
 import sys
 from pathlib import Path
 
+import gradio as gr
 import httpx
 from dotenv import load_dotenv
 
@@ -10,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from empleofacil.arranque import CARPETA_PRIVADA, construir_fabrica_sesiones
 from empleofacil.config import (
+    ConfiguracionSpace,
     cargar_configuracion_openrouter,
     cargar_configuracion_space,
     cargar_configuracion_trazas,
@@ -19,10 +25,10 @@ from empleofacil.config import (
 from empleofacil.presentation.interfaz_gradio import InterfazCandidaturas
 from empleofacil.sesiones import LimitesSesion
 
+MENSAJE_ACCESO = "Demo de EmpleoFácil. Introduce cualquier usuario y la contraseña que te han facilitado."
 
-def main() -> None:
-    load_dotenv()
-    configuracion_space = cargar_configuracion_space()
+
+def construir_demo(configuracion_space: ConfiguracionSpace) -> gr.Blocks:
     limites_gasto = cargar_limites_gasto()
     limites = LimitesSesion(
         presupuesto_sesion_usd=limites_gasto.presupuesto_sesion_usd,
@@ -36,17 +42,22 @@ def main() -> None:
         cargar_configuracion_trazas(),
         limites,
     )
-    pagina = InterfazCandidaturas(fabrica).construir()
+    return InterfazCandidaturas(fabrica).construir()
 
-    clave = configuracion_space.clave_acceso
-    pagina.launch(
-        # Cualquier nombre de usuario vale: solo se comprueba la contraseña.
-        auth=(lambda _usuario, contrasena: contrasena == clave) if clave else None,
-        auth_message="Demo de EmpleoFácil. Introduce cualquier usuario y la contraseña que te han facilitado.",
+
+def validador_contrasena(clave: str | None):
+    # Cualquier nombre de usuario vale: solo se comprueba la contraseña.
+    return (lambda _usuario, contrasena: contrasena == clave) if clave else None
+
+
+load_dotenv()
+configuracion_space = cargar_configuracion_space()
+demo = construir_demo(configuracion_space)
+
+if __name__ == "__main__":
+    demo.launch(
+        auth=validador_contrasena(configuracion_space.clave_acceso),
+        auth_message=MENSAJE_ACCESO,
         # Sin el servidor Node de renderizado: evita procesos hijo que chocan con las trazas de Langfuse.
         ssr_mode=False,
     )
-
-
-if __name__ == "__main__":
-    main()
