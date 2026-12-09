@@ -30,7 +30,7 @@ class ConfiguracionOpenRouter:
     # Los modelos gratuitos pueden quedarse en cola: mejor fallar con un error claro que colgarse.
     segundos_espera_maximos: int = 90
     reintentos: int = 1
-    max_tokens_respuesta: int = 1500
+    max_tokens_respuesta: int = 4000
 
 
 def cargar_configuracion_openrouter(
@@ -51,7 +51,7 @@ def cargar_configuracion_openrouter(
     return ConfiguracionOpenRouter(
         api_key=api_key,
         modelo=modelo,
-        max_tokens_respuesta=leer_numero(entorno, "OPENROUTER_MAX_TOKENS", 1500, int),
+        max_tokens_respuesta=leer_numero(entorno, "OPENROUTER_MAX_TOKENS", 4000, int),
     )
 
 

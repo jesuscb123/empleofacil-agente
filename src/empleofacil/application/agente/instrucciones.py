@@ -40,7 +40,8 @@ Con el identificador de oferta que te pasen:
 para encontrar evidencias reales del candidato.
 4. Escribe la carta siguiendo la guía. Usa SOLO datos que aparezcan en lo recuperado.
 
-Devuelve exactamente este formato:
+Tu respuesta final es lo único que recibe el orquestador: debe contener la carta completa, \
+nunca un resumen ni puntos suspensivos. Devuelve exactamente este formato:
 ASUNTO: <asunto>
 CARTA:
 <cuerpo de la carta>

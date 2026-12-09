@@ -36,3 +36,12 @@ def test_medidor_de_gasto_resta_el_uso_inicial_de_la_clave():
     medidor = MedidorGastoOpenRouter(ConfiguracionOpenRouter("clave", "modelo"), cliente)
 
     assert medidor.gasto_desde_inicio() == pytest.approx(0.15)
+
+
+def test_avisa_si_la_respuesta_se_corta_por_el_limite_de_tokens():
+    cortada = AIMessage(content="", response_metadata={"finish_reason": "length"})
+
+    lineas = list(describir_mensaje(cortada, True))
+
+    assert "límite de tokens" in lineas[0]
+    assert lineas[1].endswith("0 caracteres: ''")

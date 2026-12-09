@@ -66,7 +66,7 @@ python scripts/chat_agente.py --modelo anthropic/claude-sonnet-5.5   # comparar 
 Configurables en `.env` (ver `.env.example`):
 
 - `PRESUPUESTO_SESION_USD` (0,50 $ por defecto): antes de **cada** llamada al modelo, incluidas las de los subagentes, se corta la sesión si se ha superado. El gasto se mide de dos formas y se usa la mayor: sumando el coste que OpenRouter devuelve en cada respuesta (inmediato) y con el uso de la clave en `/key` (que puede ir con retraso e incluye a otros usuarios de la misma clave).
-- `OPENROUTER_MAX_TOKENS` (1500): tokens máximos por respuesta.
+- `OPENROUTER_MAX_TOKENS` (4000): tokens máximos por respuesta (incluye el razonamiento interno de algunos modelos).
 - `PASOS_MAXIMOS_AGENTE` (40): pasos máximos del agente por turno.
 
 ## Borrador en Gmail (acción autónoma)
