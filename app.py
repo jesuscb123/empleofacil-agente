@@ -4,6 +4,13 @@ Gradio en los Spaces busca una variable `demo` a nivel de módulo; si no la encu
 detiene nada más arrancar. Por eso la página se construye fuera de cualquier función.
 """
 
+# En hardware ZeroGPU de Hugging Face, `spaces` debe importarse antes que torch (lo carga
+# sentence-transformers). En CPU o en local no existe y no hace falta.
+try:
+    import spaces  # noqa: F401
+except ImportError:
+    pass
+
 import sys
 from pathlib import Path
 
