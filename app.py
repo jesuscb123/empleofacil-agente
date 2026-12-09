@@ -43,6 +43,8 @@ def main() -> None:
         # Cualquier nombre de usuario vale: solo se comprueba la contraseña.
         auth=(lambda _usuario, contrasena: contrasena == clave) if clave else None,
         auth_message="Demo de EmpleoFácil. Introduce cualquier usuario y la contraseña que te han facilitado.",
+        # Sin el servidor Node de renderizado: evita procesos hijo que chocan con las trazas de Langfuse.
+        ssr_mode=False,
     )
 
 
