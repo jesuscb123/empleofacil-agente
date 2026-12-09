@@ -22,6 +22,14 @@ from empleofacil.infrastructure.rag.almacen_chroma import (
 )
 from empleofacil.infrastructure.rag.embeddings_e5 import crear_generador_e5
 
+class IndiceVacioError(Exception):
+    def __init__(self) -> None:
+        super().__init__(
+            "La base de conocimiento está vacía: el agente no podría leer tu CV. "
+            "Ejecuta antes: python scripts/indexar_conocimiento.py"
+        )
+
+
 RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
 RUTA_CATALOGO = RAIZ_PROYECTO / "data" / "ofertas" / "catalogo_ejemplo.json"
 RUTA_INDICE = RAIZ_PROYECTO / "data" / "indice"
@@ -53,6 +61,8 @@ def construir_agente(
     recuperador = AlmacenConocimientoChroma(
         crear_coleccion_persistente(RUTA_INDICE), crear_generador_e5()
     )
+    if recuperador.cantidad_fragmentos() == 0:
+        raise IndiceVacioError()
     registro = RegistroOfertas()
     herramientas = HerramientasCandidaturas(
         construir_repositorio_ofertas(cliente_http), recuperador, registro

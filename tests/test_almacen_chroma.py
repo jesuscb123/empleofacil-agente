@@ -69,3 +69,7 @@ def test_e5_anade_los_prefijos_que_espera_el_modelo():
     generador.embeber_consulta("python")
 
     assert modelo.textos_recibidos == ["passage: CV", "query: python"]
+
+
+def test_cuenta_los_fragmentos_indexados(almacen):
+    assert almacen.cantidad_fragmentos() == 2

@@ -26,7 +26,7 @@ from langgraph.types import Command
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from empleofacil.arranque import CARPETA_PRIVADA, construir_agente
+from empleofacil.arranque import CARPETA_PRIVADA, IndiceVacioError, construir_agente
 from empleofacil.config import (
     ConfiguracionIncompletaError,
     ConfiguracionInvalidaError,
@@ -109,9 +109,16 @@ def main() -> int:
     with httpx.Client(timeout=20) as cliente_http:
         configuracion_gmail = cargar_configuracion_gmail(CARPETA_PRIVADA)
         if configuracion_gmail is None:
-            print("ℹ️  Gmail no configurado (falta el token o el CV en data/privado): "
-                  "el agente preparará cartas pero no creará borradores.")
-        agente = construir_agente(cliente_http, configuracion_modelo, configuracion_gmail)
+            print("ℹ️  Gmail no configurado: falta data/privado/token_gmail.json (ejecuta "
+                  "scripts/autorizar_gmail.py) o no hay ningún PDF en data/privado para adjuntar. "
+                  "El agente preparará cartas pero no creará borradores.")
+        else:
+            print(f"📎 CV que se adjuntará: {configuracion_gmail.ruta_cv.name}")
+        try:
+            agente = construir_agente(cliente_http, configuracion_modelo, configuracion_gmail)
+        except IndiceVacioError as error:
+            print(f"❌ {error}")
+            return 1
         contador = ContadorCostePorLlamada()
         medidor_clave = MedidorGastoOpenRouter(configuracion_modelo, cliente_http)
         guardian = GuardianPresupuesto(

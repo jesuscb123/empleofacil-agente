@@ -45,6 +45,9 @@ class AlmacenConocimientoChroma:
             for texto, metadatos in zip(resultado["documents"][0], resultado["metadatas"][0])
         ]
 
+    def cantidad_fragmentos(self) -> int:
+        return self._coleccion.count()
+
     @staticmethod
     def _identificador(fragmento: FragmentoConocimiento) -> str:
         contenido = f"{fragmento.fuente}|{fragmento.texto}".encode("utf-8")
