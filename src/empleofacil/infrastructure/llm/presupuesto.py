@@ -1,8 +1,9 @@
-"""Corta las llamadas al modelo en cuanto se supera el presupuesto de la sesión."""
+"""Control del gasto: mide lo consumido y corta las llamadas al modelo al superar el presupuesto."""
 
 from typing import Any, Protocol
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.outputs import LLMResult
 
 
 class PresupuestoAgotadoError(Exception):
@@ -14,6 +15,41 @@ class PresupuestoAgotadoError(Exception):
 
 class MedidorGasto(Protocol):
     def gasto_desde_inicio(self) -> float: ...
+
+
+def extraer_coste(uso: dict) -> float:
+    """Coste en USD que OpenRouter incluye en el campo "usage" de cada respuesta.
+
+    Con claves BYOK (clave propia del proveedor) "cost" es solo la comisión de OpenRouter y el
+    coste real va en cost_details.upstream_inference_cost.
+    """
+    coste = float(uso.get("cost") or 0)
+    coste_proveedor = float((uso.get("cost_details") or {}).get("upstream_inference_cost") or 0)
+    return coste if coste > 0 else coste_proveedor
+
+
+class ContadorCostePorLlamada(BaseCallbackHandler):
+    """Suma el coste que devuelve cada respuesta del modelo. Es inmediato y solo cuenta esta sesión."""
+
+    def __init__(self) -> None:
+        self._gasto = 0.0
+
+    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
+        uso = (response.llm_output or {}).get("token_usage") or {}
+        self._gasto += extraer_coste(uso)
+
+    def gasto_desde_inicio(self) -> float:
+        return self._gasto
+
+
+class MedidorGastoConservador:
+    """Combina varios medidores y se queda con el mayor: ante la duda, cortar antes."""
+
+    def __init__(self, medidores: list[MedidorGasto]) -> None:
+        self._medidores = medidores
+
+    def gasto_desde_inicio(self) -> float:
+        return max(medidor.gasto_desde_inicio() for medidor in self._medidores)
 
 
 class GuardianPresupuesto(BaseCallbackHandler):

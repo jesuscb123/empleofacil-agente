@@ -34,7 +34,12 @@ from empleofacil.config import (
     cargar_limites_gasto,
 )
 from empleofacil.infrastructure.llm.openrouter import MedidorGastoOpenRouter
-from empleofacil.infrastructure.llm.presupuesto import GuardianPresupuesto, PresupuestoAgotadoError
+from empleofacil.infrastructure.llm.presupuesto import (
+    ContadorCostePorLlamada,
+    GuardianPresupuesto,
+    MedidorGastoConservador,
+    PresupuestoAgotadoError,
+)
 from empleofacil.presentation.progreso import describir_mensaje, extraer_mensajes
 
 PALABRAS_SALIDA = {"salir", "exit", "quit"}
@@ -65,9 +70,17 @@ def leer_argumentos() -> argparse.Namespace:
     return analizador.parse_args()
 
 
-def mostrar_gasto(guardian: GuardianPresupuesto, limites: LimitesGasto) -> None:
+def mostrar_gasto(
+    guardian: GuardianPresupuesto,
+    contador: ContadorCostePorLlamada,
+    medidor_clave: MedidorGastoOpenRouter,
+    limites: LimitesGasto,
+) -> None:
     gasto = guardian.comprobar()
-    print(f"  💶 Gasto de la sesión: {gasto:.4f} $ de {limites.presupuesto_sesion_usd:.2f} $\n")
+    print(
+        f"  💶 Gasto de la sesión: {gasto:.4f} $ de {limites.presupuesto_sesion_usd:.2f} $ "
+        f"(respuestas: {contador.gasto_desde_inicio():.4f} $ · clave: {medidor_clave.gasto_desde_inicio():.4f} $)\n"
+    )
 
 
 def main() -> int:
@@ -84,13 +97,15 @@ def main() -> int:
 
     with httpx.Client(timeout=20) as cliente_http:
         agente = construir_agente(cliente_http, configuracion_modelo)
+        contador = ContadorCostePorLlamada()
+        medidor_clave = MedidorGastoOpenRouter(configuracion_modelo, cliente_http)
         guardian = GuardianPresupuesto(
-            MedidorGastoOpenRouter(configuracion_modelo, cliente_http), limites.presupuesto_sesion_usd
+            MedidorGastoConservador([contador, medidor_clave]), limites.presupuesto_sesion_usd
         )
         configuracion_conversacion = {
             "configurable": {"thread_id": str(uuid.uuid4())},
             "recursion_limit": limites.pasos_maximos_agente,
-            "callbacks": [guardian],
+            "callbacks": [contador, guardian],
         }
 
         print(f"Asistente de EmpleoFácil · modelo {configuracion_modelo.modelo}")
@@ -113,7 +128,7 @@ def main() -> int:
                 print(f"\n❌ El agente ha superado {limites.pasos_maximos_agente} pasos en este turno y se ha "
                       "detenido para no gastar de más (PASOS_MAXIMOS_AGENTE en .env).\n")
             try:
-                mostrar_gasto(guardian, limites)
+                mostrar_gasto(guardian, contador, medidor_clave, limites)
             except PresupuestoAgotadoError as error:
                 print(f"🛑 {error} Sube PRESUPUESTO_SESION_USD en .env si quieres seguir.")
                 break
