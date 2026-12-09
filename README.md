@@ -79,3 +79,12 @@ El agente crea la candidatura como **borrador** en Gmail (carta + CV adjunto). N
 4. El CV adjunto es el primer PDF de `data/privado/` (o el de `CV_RUTA` en `.env`).
 
 En el Space de Hugging Face, el token se pasa como secreto `GMAIL_TOKEN_JSON`.
+
+## Trazas en Langfuse
+
+Cada turno del chat genera una traza en Langfuse (agrupadas por sesión) con las llamadas al modelo, las herramientas y los subagentes. Las trazas se marcan como **públicas** para la entrega, por eso antes de enviarlas se anonimizan:
+
+- Siempre: correos (`[EMAIL]`), teléfonos (`[TELEFONO]`) y DNI/NIE (`[DNI]`).
+- Lo que indiques en `DATOS_PRIVADOS_TRAZAS` (por ejemplo, tu nombre completo y tu dirección), sin importar tildes, mayúsculas o si aparecen como `Nombre_Apellido` en un nombre de archivo → `[DATO_PRIVADO]`.
+
+El chat muestra el enlace a la traza de cada turno.

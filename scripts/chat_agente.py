@@ -26,13 +26,19 @@ from langgraph.types import Command
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from empleofacil.arranque import CARPETA_PRIVADA, IndiceVacioError, construir_agente
+from empleofacil.arranque import (
+    CARPETA_PRIVADA,
+    IndiceVacioError,
+    construir_agente,
+    construir_trazador,
+)
 from empleofacil.config import (
     ConfiguracionIncompletaError,
     ConfiguracionInvalidaError,
     LimitesGasto,
     cargar_configuracion_gmail,
     cargar_configuracion_openrouter,
+    cargar_configuracion_trazas,
     cargar_limites_gasto,
 )
 from empleofacil.infrastructure.llm.openrouter import MedidorGastoOpenRouter
@@ -124,10 +130,15 @@ def main() -> int:
         guardian = GuardianPresupuesto(
             MedidorGastoConservador([contador, medidor_clave]), limites.presupuesto_sesion_usd
         )
+        configuracion_trazas = cargar_configuracion_trazas()
+        if configuracion_trazas is None:
+            print("ℹ️  Langfuse no configurado: no se guardarán trazas.")
+        trazador = construir_trazador(configuracion_trazas)
+        id_sesion = str(uuid.uuid4())
         configuracion_conversacion = {
-            "configurable": {"thread_id": str(uuid.uuid4())},
+            "configurable": {"thread_id": id_sesion},
             "recursion_limit": limites.pasos_maximos_agente,
-            "callbacks": [contador, guardian],
+            "callbacks": [contador, guardian, *trazador.callbacks()],
         }
 
         print(f"Asistente de EmpleoFácil · modelo {configuracion_modelo.modelo}")
@@ -137,8 +148,11 @@ def main() -> int:
                 continue
             print("  · 🤔 pensando…", flush=True)
             try:
-                respuesta = conversar_un_turno(agente, mensaje, configuracion_conversacion)
+                with trazador.turno(id_sesion, mensaje):
+                    respuesta = conversar_un_turno(agente, mensaje, configuracion_conversacion)
                 print(f"\nEmpleoFácil: {respuesta}\n")
+                if url_traza := trazador.url_ultima_traza():
+                    print(f"  🔍 Traza: {url_traza}")
             except openai.APITimeoutError:
                 print("\n❌ El modelo no ha respondido a tiempo. Prueba de nuevo o cambia de modelo.\n")
             except openai.RateLimitError:
@@ -154,6 +168,7 @@ def main() -> int:
             except PresupuestoAgotadoError as error:
                 print(f"🛑 {error} Sube PRESUPUESTO_SESION_USD en .env si quieres seguir.")
                 break
+        trazador.cerrar()
     return 0
 
 

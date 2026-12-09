@@ -8,4 +8,5 @@ pypdf>=5.0
 deepagents>=0.7,<0.8
 google-api-python-client>=2.100
 google-auth-oauthlib>=1.2
+langfuse>=5.0,<6
 pytest>=8.0

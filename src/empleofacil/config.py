@@ -128,3 +128,31 @@ def cargar_configuracion_gmail(
     if not token_json or ruta_cv is None or not ruta_cv.exists():
         return None
     return ConfiguracionGmail(token_json=token_json, ruta_cv=ruta_cv)
+
+
+@dataclass(frozen=True)
+class ConfiguracionTrazas:
+    public_key: str
+    secret_key: str
+    url_base: str
+    trazas_publicas: bool
+    terminos_privados: list[str]
+
+
+def cargar_configuracion_trazas(entorno: Mapping[str, str] = os.environ) -> ConfiguracionTrazas | None:
+    """Langfuse es opcional: devuelve None si faltan las claves.
+
+    DATOS_PRIVADOS_TRAZAS: textos separados por ";" que se ocultarán en las trazas
+    (nombre completo, dirección...). Correos, teléfonos y DNI se ocultan siempre.
+    """
+    public_key = entorno.get("LANGFUSE_PUBLIC_KEY", "").strip()
+    secret_key = entorno.get("LANGFUSE_SECRET_KEY", "").strip()
+    if not (public_key and secret_key):
+        return None
+    return ConfiguracionTrazas(
+        public_key=public_key,
+        secret_key=secret_key,
+        url_base=entorno.get("LANGFUSE_BASE_URL", "").strip() or "https://cloud.langfuse.com",
+        trazas_publicas=entorno.get("TRAZAS_PUBLICAS", "true").strip().lower() in {"true", "1", "si", "sí"},
+        terminos_privados=[t for t in entorno.get("DATOS_PRIVADOS_TRAZAS", "").split(";") if t.strip()],
+    )

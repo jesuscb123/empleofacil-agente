@@ -9,7 +9,14 @@ from empleofacil.application.agente.fabrica import crear_agente_candidaturas
 from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
-from empleofacil.config import ConfiguracionGmail, ConfiguracionOpenRouter, cargar_credenciales_adzuna
+from empleofacil.config import (
+    ConfiguracionGmail,
+    ConfiguracionOpenRouter,
+    ConfiguracionTrazas,
+    cargar_credenciales_adzuna,
+)
+from empleofacil.infrastructure.observabilidad.anonimizador import AnonimizadorDatosPersonales
+from empleofacil.infrastructure.observabilidad.trazas import Trazador, TrazadorLangfuse, TrazadorNulo
 from empleofacil.infrastructure.correo.gmail import ServicioBorradoresGmail, crear_cliente_gmail
 from empleofacil.domain.puertos import RepositorioOfertas
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
@@ -74,3 +81,17 @@ def construir_agente(
         InMemorySaver(),
         construir_herramienta_borrador(configuracion_gmail, registro),
     )
+
+
+def construir_trazador(configuracion: ConfiguracionTrazas | None) -> Trazador:
+    if configuracion is None:
+        return TrazadorNulo()
+    from langfuse import Langfuse
+
+    cliente = Langfuse(
+        public_key=configuracion.public_key,
+        secret_key=configuracion.secret_key,
+        base_url=configuracion.url_base,
+        mask=AnonimizadorDatosPersonales(configuracion.terminos_privados),
+    )
+    return TrazadorLangfuse(cliente, configuracion.trazas_publicas)
