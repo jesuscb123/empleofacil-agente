@@ -1,5 +1,6 @@
 """Interfaz web (Gradio) del asistente de candidaturas de EmpleoFácil."""
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
@@ -21,6 +22,7 @@ from empleofacil.presentation.segundo_plano import iterar_en_segundo_plano
 from empleofacil.sesiones import FabricaSesiones, SesionCandidato
 
 TITULO_ACTIVIDAD = "🔧 Actividad del agente"
+registro = logging.getLogger(__name__)
 
 PRESENTACION = """\
 # EmpleoFácil · Asistente de candidaturas
@@ -127,12 +129,19 @@ class InterfazCandidaturas:
             with trazador.turno(sesion.conversacion.id_sesion, entrada):
                 yield from producir()
 
+        yield pantalla.como_salidas()  # Muestra el mensaje del candidato antes de que el agente empiece.
         try:
             for evento in iterar_en_segundo_plano(turno_trazado):
                 self._aplicar_evento(evento, pantalla, actividad)
                 yield pantalla.como_salidas()
         except tuple(ERRORES_CONOCIDOS) as error:
             pantalla.historial.append({"role": "assistant", "content": mensaje_para_error(error)})
+        except Exception as error:
+            # Último recurso: sin esto Gradio solo muestra "Error" y no se sabe qué ha fallado.
+            registro.exception("Fallo inesperado durante el turno del agente")
+            pantalla.historial.append(
+                {"role": "assistant", "content": f"❌ Error inesperado ({type(error).__name__}): {error}"}
+            )
         actividad["metadata"]["status"] = "done"
         pantalla.pie = formatear_pie(sesion, trazador.url_ultima_traza())
         yield pantalla.como_salidas()

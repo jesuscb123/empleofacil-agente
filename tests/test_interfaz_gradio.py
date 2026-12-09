@@ -3,7 +3,7 @@ from pathlib import Path
 from langchain_core.messages import AIMessage
 
 from empleofacil.presentation.interfaz_gradio import TITULO_ACTIVIDAD, InterfazCandidaturas
-from test_agente import ServicioBorradoresEspia
+from test_agente import ModeloGuionizado, ServicioBorradoresEspia
 from test_sesiones import crear_cv, crear_fabrica
 
 
@@ -58,3 +58,18 @@ def test_el_panel_de_aprobacion_aparece_y_al_aprobar_se_crea_el_borrador(tmp_pat
     assert panel["visible"] is False
     assert historial[-1]["content"] == "Borrador creado en Gmail."
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
+
+
+def test_un_fallo_inesperado_se_muestra_en_el_chat_en_vez_de_un_error_generico(tmp_path: Path):
+    class ModeloQueFalla(ModeloGuionizado):
+        def _generate(self, *args, **kwargs):
+            raise PermissionError("clave de OpenRouter no válida")
+
+    interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, [], modelo=ModeloQueFalla(responses=[])))
+    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+
+    pantallas = list(interfaz.enviar("kotlin", [], sesion))
+
+    assert pantallas[0][0][0]["content"] == "kotlin"
+    assert "PermissionError" in pantallas[-1][0][-1]["content"]
+    assert "clave de OpenRouter no válida" in pantallas[-1][0][-1]["content"]

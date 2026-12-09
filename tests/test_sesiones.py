@@ -15,11 +15,13 @@ from test_almacen_chroma import EmbeddingsPorPalabrasClave
 LIMITES = LimitesSesion(presupuesto_sesion_usd=0.5, presupuesto_total_usd=5.0, pasos_maximos_agente=20)
 
 
-def crear_fabrica(tmp_path: Path, respuestas: list[AIMessage], servicio=None, limites=LIMITES) -> FabricaSesiones:
+def crear_fabrica(
+    tmp_path: Path, respuestas: list[AIMessage], servicio=None, limites=LIMITES, modelo=None
+) -> FabricaSesiones:
     guia = tmp_path / "guia.md"
     guia.write_text("Las cartas deben ser breves.", encoding="utf-8")
     return FabricaSesiones(
-        modelo=ModeloGuionizado(responses=respuestas),
+        modelo=modelo or ModeloGuionizado(responses=respuestas),
         embeddings=EmbeddingsPorPalabrasClave(),
         repositorio_ofertas=RepositorioOfertasFijo(),
         servicio_borradores=servicio,
