@@ -107,3 +107,16 @@ def test_combinado_une_los_resultados_de_todas_las_fuentes():
     )
 
     assert [o.identificador for o in combinado.buscar("x")] == ["a", "b"]
+
+
+class FuenteQueFalla:
+    def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]:
+        raise ErrorAdzuna("Adzuna caído")
+
+
+def test_si_una_fuente_falla_se_devuelven_las_ofertas_de_las_demas():
+    catalogo = RepositorioOfertasCatalogo([crear_oferta("1", "Python")])
+
+    ofertas = RepositorioOfertasCombinado([FuenteQueFalla(), catalogo]).buscar("python")
+
+    assert [o.identificador for o in ofertas] == ["1"]

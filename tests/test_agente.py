@@ -3,7 +3,11 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from empleofacil.application.agente.fabrica import crear_agente_candidaturas
-from empleofacil.application.agente.herramientas import HerramientasCandidaturas
+from empleofacil.application.agente.herramientas import (
+    LONGITUD_EXTRACTO_DESCRIPCION,
+    HerramientasCandidaturas,
+    formatear_oferta_listada,
+)
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.domain.modelos import ContactoEmpresa, FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
@@ -225,3 +229,11 @@ def test_obtener_oferta_muestra_el_correo_encontrado_y_lo_recuerda():
 
     assert "empleo@nubalia.es" in herramientas.obtener_oferta("adzuna-1")
     assert registro.obtener("adzuna-1").correo_contacto == "empleo@nubalia.es"
+
+
+def test_buscar_ofertas_incluye_un_extracto_recortado_de_la_descripcion():
+    oferta = OfertaEmpleo("a", "T", "E", "U", "palabra " * 200, "https://x")
+
+    extracto = formatear_oferta_listada(oferta).split("\n")[1].strip()
+
+    assert extracto.endswith("…") and len(extracto) <= LONGITUD_EXTRACTO_DESCRIPCION + 1

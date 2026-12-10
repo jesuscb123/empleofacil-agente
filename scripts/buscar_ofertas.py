@@ -14,7 +14,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 from empleofacil.config import cargar_credenciales_adzuna
 from empleofacil.domain.puertos import RepositorioOfertas
-from empleofacil.infrastructure.ofertas.adzuna import ErrorAdzuna, RepositorioOfertasAdzuna
+from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
 from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
 from empleofacil.infrastructure.ofertas.combinado import RepositorioOfertasCombinado
 
@@ -37,11 +37,8 @@ def main() -> int:
         else:
             print("ℹ️  Adzuna no configurado: solo se busca en el catálogo de ejemplo.")
 
-        try:
-            ofertas = RepositorioOfertasCombinado(fuentes).buscar(consulta, ubicacion)
-        except ErrorAdzuna as error:
-            print(f"❌ {error}")
-            return 1
+        # Si Adzuna falla, el motivo aparece como aviso y se muestran las del catálogo.
+        ofertas = RepositorioOfertasCombinado(fuentes).buscar(consulta, ubicacion)
 
     print(f"🔎 {len(ofertas)} ofertas para «{consulta}»\n")
     for oferta in ofertas:

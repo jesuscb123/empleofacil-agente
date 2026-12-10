@@ -4,11 +4,12 @@ import httpx
 
 from empleofacil.config import CredencialesAdzuna
 from empleofacil.domain.modelos import EMPRESA_NO_INDICADA, OfertaEmpleo
+from empleofacil.domain.puertos import ErrorFuenteOfertas
 
 URL_BUSQUEDA_ESPANA = "https://api.adzuna.com/v1/api/jobs/es/search/1"
 
 
-class ErrorAdzuna(Exception):
+class ErrorAdzuna(ErrorFuenteOfertas):
     """Adzuna rechazó la petición o no respondió correctamente."""
 
 

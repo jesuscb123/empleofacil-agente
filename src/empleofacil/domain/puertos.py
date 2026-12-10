@@ -14,6 +14,10 @@ from empleofacil.domain.modelos import (
 )
 
 
+class ErrorFuenteOfertas(Exception):
+    """Una fuente de ofertas externa no ha respondido correctamente."""
+
+
 class RepositorioOfertas(Protocol):
     def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]: ...
 
