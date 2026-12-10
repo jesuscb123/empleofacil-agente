@@ -8,7 +8,7 @@ from empleofacil.config import CredencialesAdzuna, cargar_credenciales_adzuna
 from empleofacil.domain.modelos import OfertaEmpleo
 from empleofacil.infrastructure.ofertas.adzuna import ErrorAdzuna, RepositorioOfertasAdzuna
 from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
-from empleofacil.infrastructure.ofertas.combinado import RepositorioOfertasCombinado
+from empleofacil.infrastructure.ofertas.con_respaldo import RepositorioOfertasConRespaldo
 
 RUTA_CATALOGO_REAL = Path(__file__).resolve().parents[1] / "data" / "ofertas" / "catalogo_ejemplo.json"
 
@@ -91,7 +91,7 @@ def test_credenciales_adzuna_son_opcionales():
     assert cargar_credenciales_adzuna({"ADZUNA_APP_ID": "a", "ADZUNA_APP_KEY": "b"}) == CredencialesAdzuna("a", "b")
 
 
-# --- Combinado ----------------------------------------------------------------
+# --- Con respaldo ------------------------------------------------------------
 
 class FuenteFija:
     def __init__(self, ofertas: list[OfertaEmpleo]) -> None:
@@ -101,22 +101,27 @@ class FuenteFija:
         return self._ofertas
 
 
-def test_combinado_une_los_resultados_de_todas_las_fuentes():
-    combinado = RepositorioOfertasCombinado(
-        [FuenteFija([crear_oferta("a", "A")]), FuenteFija([crear_oferta("b", "B")])]
-    )
-
-    assert [o.identificador for o in combinado.buscar("x")] == ["a", "b"]
-
-
 class FuenteQueFalla:
     def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]:
         raise ErrorAdzuna("Adzuna caído")
 
 
-def test_si_una_fuente_falla_se_devuelven_las_ofertas_de_las_demas():
-    catalogo = RepositorioOfertasCatalogo([crear_oferta("1", "Python")])
+RESPALDO = FuenteFija([crear_oferta("ejemplo", "Ejemplo")])
 
-    ofertas = RepositorioOfertasCombinado([FuenteQueFalla(), catalogo]).buscar("python")
 
-    assert [o.identificador for o in ofertas] == ["1"]
+def identificadores(repositorio) -> list[str]:
+    return [o.identificador for o in repositorio.buscar("x")]
+
+
+def test_si_la_fuente_principal_tiene_ofertas_no_se_muestran_las_de_ejemplo():
+    repositorio = RepositorioOfertasConRespaldo(FuenteFija([crear_oferta("real", "Real")]), RESPALDO)
+
+    assert identificadores(repositorio) == ["real"]
+
+
+def test_si_la_fuente_principal_no_encuentra_nada_se_usa_el_respaldo():
+    assert identificadores(RepositorioOfertasConRespaldo(FuenteFija([]), RESPALDO)) == ["ejemplo"]
+
+
+def test_si_la_fuente_principal_falla_se_usa_el_respaldo():
+    assert identificadores(RepositorioOfertasConRespaldo(FuenteQueFalla(), RESPALDO)) == ["ejemplo"]

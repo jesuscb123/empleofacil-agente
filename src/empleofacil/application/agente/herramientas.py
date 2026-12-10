@@ -8,7 +8,7 @@ from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo, Tipo
 from empleofacil.domain.puertos import RecuperadorConocimiento, RepositorioOfertas
 
 FRAGMENTOS_POR_CONSULTA = 4
-# Basta para puntuar el encaje sin abrir cada oferta (abrirla gasta una búsqueda de contacto).
+# Basta para puntuar el encaje sin abrir cada oferta.
 LONGITUD_EXTRACTO_DESCRIPCION = 300
 
 
@@ -61,6 +61,7 @@ class HerramientasCandidaturas:
         ofertas = self._repositorio_ofertas.buscar(consulta, ubicacion)
         if not ofertas:
             return "No hay ofertas para esa búsqueda. Prueba con términos más generales."
+        ofertas = [self._contactos.completar(oferta) for oferta in ofertas]
         self._registro.recordar(ofertas)
         return "\n".join(formatear_oferta_listada(oferta) for oferta in ofertas)
 
@@ -68,9 +69,6 @@ class HerramientasCandidaturas:
         oferta = self._registro.obtener(identificador)
         if oferta is None:
             return f"No conozco la oferta {identificador}. Búscala antes con buscar_ofertas."
-        # Se busca el correo aquí y no al listar, para gastar una consulta solo por oferta elegida.
-        oferta = self._contactos.completar(oferta)
-        self._registro.recordar([oferta])
         return formatear_oferta_completa(oferta)
 
     def recuperar_datos_candidato(self, consulta: str) -> str:

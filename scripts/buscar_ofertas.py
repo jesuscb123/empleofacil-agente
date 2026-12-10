@@ -16,7 +16,7 @@ from empleofacil.config import cargar_credenciales_adzuna
 from empleofacil.domain.puertos import RepositorioOfertas
 from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
 from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
-from empleofacil.infrastructure.ofertas.combinado import RepositorioOfertasCombinado
+from empleofacil.infrastructure.ofertas.con_respaldo import RepositorioOfertasConRespaldo
 
 RUTA_CATALOGO = RAIZ / "data" / "ofertas" / "catalogo_ejemplo.json"
 
@@ -29,16 +29,17 @@ def main() -> int:
     consulta = sys.argv[1]
     ubicacion = sys.argv[2] if len(sys.argv) > 2 else None
 
-    fuentes: list[RepositorioOfertas] = [RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)]
+    repositorio: RepositorioOfertas = RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)
     credenciales = cargar_credenciales_adzuna()
     with httpx.Client(timeout=20) as cliente_http:
         if credenciales:
-            fuentes.append(RepositorioOfertasAdzuna(credenciales, cliente_http))
+            # Si Adzuna falla o no encuentra nada, se muestran las del catálogo.
+            repositorio = RepositorioOfertasConRespaldo(
+                RepositorioOfertasAdzuna(credenciales, cliente_http), repositorio
+            )
         else:
             print("ℹ️  Adzuna no configurado: solo se busca en el catálogo de ejemplo.")
-
-        # Si Adzuna falla, el motivo aparece como aviso y se muestran las del catálogo.
-        ofertas = RepositorioOfertasCombinado(fuentes).buscar(consulta, ubicacion)
+        ofertas = repositorio.buscar(consulta, ubicacion)
 
     print(f"🔎 {len(ofertas)} ofertas para «{consulta}»\n")
     for oferta in ofertas:

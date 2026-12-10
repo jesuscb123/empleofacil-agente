@@ -220,14 +220,19 @@ def test_el_borrador_usa_el_correo_que_encuentra_el_buscador_de_contactos():
     assert servicio.borradores == [("A", "rrhh@nubalia.es")]
 
 
-def test_obtener_oferta_muestra_el_correo_encontrado_y_lo_recuerda():
+class RepositorioOfertasSinCorreo:
+    def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]:
+        return [OFERTA_SIN_CORREO]
+
+
+def test_buscar_ofertas_muestra_el_correo_encontrado_y_lo_recuerda():
     buscador = BuscadorContactoFijo([ContactoEmpresa("empleo@nubalia.es")])
-    registro = crear_registro_con(OFERTA_SIN_CORREO)
+    registro = RegistroOfertas()
     herramientas = HerramientasCandidaturas(
-        RepositorioOfertasFijo(), RecuperadorEspia(), registro, crear_contactos(buscador)
+        RepositorioOfertasSinCorreo(), RecuperadorEspia(), registro, crear_contactos(buscador)
     )
 
-    assert "empleo@nubalia.es" in herramientas.obtener_oferta("adzuna-1")
+    assert "empleo@nubalia.es" in herramientas.buscar_ofertas("backend")
     assert registro.obtener("adzuna-1").correo_contacto == "empleo@nubalia.es"
 
 

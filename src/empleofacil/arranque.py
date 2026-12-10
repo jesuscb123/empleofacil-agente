@@ -30,7 +30,7 @@ from empleofacil.infrastructure.contactos.sin_buscador import BuscadorContactoNu
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
 from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
 from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
-from empleofacil.infrastructure.ofertas.combinado import RepositorioOfertasCombinado
+from empleofacil.infrastructure.ofertas.con_respaldo import RepositorioOfertasConRespaldo
 from empleofacil.infrastructure.rag.almacen_chroma import (
     AlmacenConocimientoChroma,
     crear_coleccion_persistente,
@@ -54,11 +54,11 @@ CARPETA_PRIVADA = RAIZ_PROYECTO / "data" / "privado"
 
 
 def construir_repositorio_ofertas(cliente_http: httpx.Client) -> RepositorioOfertas:
-    fuentes: list[RepositorioOfertas] = [RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)]
+    catalogo = RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)
     credenciales = cargar_credenciales_adzuna()
-    if credenciales:
-        fuentes.append(RepositorioOfertasAdzuna(credenciales, cliente_http))
-    return RepositorioOfertasCombinado(fuentes)
+    if credenciales is None:
+        return catalogo
+    return RepositorioOfertasConRespaldo(RepositorioOfertasAdzuna(credenciales, cliente_http), catalogo)
 
 
 def construir_servicio_contactos(cliente_http: httpx.Client) -> ServicioContactoOfertas:

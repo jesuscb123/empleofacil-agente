@@ -17,7 +17,7 @@ ubicación y junta los resultados.
 `buscar_ofertas` y una o dos llamadas a `recuperar_datos_candidato` sobre los requisitos principales. \
 NO uses `obtener_oferta` en este paso: se usa solo con la oferta que elija el candidato.
 4. Presenta TODAS las ofertas puntuadas en una tabla ordenada por encaje (identificador, puesto, \
-empresa, ubicación, fuente, puntuación, justificación de una frase con datos reales del CV). La \
+empresa, ubicación, fuente, correo de contacto, puntuación, justificación de una frase con datos reales del CV). La \
 fuente es "Adzuna" si el identificador empieza por "adzuna-" y "EmpleoFácil (ejemplo)" en otro caso. \
 PREGUNTA a qué oferta quiere postular. Detente y espera su respuesta.
 5. Con la oferta elegida, delega en el subagente `redactor-cartas` indicando el identificador. \

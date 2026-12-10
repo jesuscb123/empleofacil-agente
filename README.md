@@ -54,8 +54,8 @@ Indexa ambas carpetas en `data/indice/` (Chroma, también fuera de Git) con embe
 ## Ofertas de empleo
 
 - `data/ofertas/catalogo_ejemplo.json`: ofertas ficticias de EmpleoFácil con correo de contacto (dominios `.example`, que no existen) para la demo del borrador en Gmail.
-- Adzuna (opcional): ofertas reales de España. Rellena `ADZUNA_APP_ID` y `ADZUNA_APP_KEY` en `.env`.
-- Hunter.io (opcional): Adzuna no publica correos, así que al abrir una oferta se busca el buzón genérico de la empresa por su nombre (`HUNTER_API_KEY` en `.env`). Solo se piden correos genéricos (`type=generic`), nunca de personas (RGPD), con preferencia por RR. HH. (`rrhh@`, `empleo@`, `jobs@`, `careers@`...) y, si no hay, `info@` o `contacto@`. Se hace una consulta por empresa y se recuerda. Sin clave, o si no encuentra nada, el borrador se crea sin destinatario y el agente da el enlace de la oferta.
+- Adzuna (opcional): ofertas reales de España. Rellena `ADZUNA_APP_ID` y `ADZUNA_APP_KEY` en `.env`. Con Adzuna configurado, el catálogo de ejemplo solo se usa si Adzuna falla o no encuentra nada.
+- Hunter.io (opcional): Adzuna no publica correos, así que, al listar las ofertas, se busca el buzón genérico de la empresa por su nombre (`HUNTER_API_KEY` en `.env`). Solo se piden correos genéricos (`type=generic`), nunca de personas (RGPD), con preferencia por RR. HH. (`rrhh@`, `empleo@`, `jobs@`, `careers@`...) y, si no hay, `info@` o `contacto@`. Se hace una consulta por empresa y se recuerda. Sin clave, o si no encuentra nada, el borrador se crea sin destinatario y el agente da el enlace de la oferta.
 
 ```bash
 python scripts/buscar_ofertas.py "python" "Madrid"
