@@ -26,7 +26,7 @@ class ServicioBorradoresGmail:
         self._cliente_gmail = cliente_gmail
 
     def crear_borrador(
-        self, carta: CartaPresentacion, ruta_cv: Path, destinatario: str
+        self, carta: CartaPresentacion, ruta_cv: Path, destinatario: str | None
     ) -> BorradorCreado:
         correo = construir_correo_candidatura(carta, ruta_cv, destinatario)
         contenido = base64.urlsafe_b64encode(correo.as_bytes()).decode("ascii")

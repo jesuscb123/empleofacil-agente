@@ -4,11 +4,13 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import LLMResult
 
+from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.conversacion import EventoAprobacionPendiente, EventoMensaje, EventoRespuesta
 from empleofacil.domain.modelos import TipoConocimiento
 from empleofacil.infrastructure.llm.presupuesto import PresupuestoAgotadoError
 from empleofacil.infrastructure.observabilidad.trazas import TrazadorNulo
 from empleofacil.sesiones import FabricaSesiones, LimitesSesion
+from empleofacil.infrastructure.contactos.sin_buscador import BuscadorContactoNulo
 from test_agente import ModeloGuionizado, RepositorioOfertasFijo, ServicioBorradoresEspia
 from test_almacen_chroma import EmbeddingsPorPalabrasClave
 
@@ -24,6 +26,7 @@ def crear_fabrica(
         modelo=modelo or ModeloGuionizado(responses=respuestas),
         embeddings=EmbeddingsPorPalabrasClave(),
         repositorio_ofertas=RepositorioOfertasFijo(),
+        contactos=ServicioContactoOfertas(BuscadorContactoNulo()),
         servicio_borradores=servicio,
         trazador=TrazadorNulo(),
         rutas_documentacion_empresa=[guia],

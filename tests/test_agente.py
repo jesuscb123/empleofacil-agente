@@ -5,7 +5,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from empleofacil.application.agente.fabrica import crear_agente_candidaturas
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
-from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
+from empleofacil.application.contactos import ServicioContactoOfertas
+from empleofacil.domain.modelos import ContactoEmpresa, FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
 
 OFERTA = OfertaEmpleo(
     "ef-001", "Backend Junior", "Nubalia", "Madrid", "APIs con FastAPI", "https://x", "rrhh@nubalia.example"
@@ -30,8 +31,24 @@ class RecuperadorEspia:
         return [FragmentoConocimiento("Prácticas con FastAPI", "cv.pdf", TipoConocimiento.CANDIDATO)]
 
 
+class BuscadorContactoFijo:
+    def __init__(self, contactos: list[ContactoEmpresa] | None = None) -> None:
+        self._contactos = contactos or []
+        self.empresas_consultadas: list[str] = []
+
+    def buscar_contactos(self, empresa: str) -> list[ContactoEmpresa]:
+        self.empresas_consultadas.append(empresa)
+        return self._contactos
+
+
+def crear_contactos(buscador: BuscadorContactoFijo | None = None) -> ServicioContactoOfertas:
+    return ServicioContactoOfertas(buscador or BuscadorContactoFijo())
+
+
 def crear_herramientas():
-    return HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia(), RegistroOfertas())
+    return HerramientasCandidaturas(
+        RepositorioOfertasFijo(), RecuperadorEspia(), RegistroOfertas(), crear_contactos()
+    )
 
 
 # --- Herramientas -------------------------------------------------------------
@@ -52,7 +69,7 @@ def test_obtener_oferta_solo_funciona_con_ofertas_ya_encontradas():
 
 def test_cada_herramienta_de_conocimiento_filtra_por_su_tipo():
     recuperador = RecuperadorEspia()
-    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), recuperador, RegistroOfertas())
+    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), recuperador, RegistroOfertas(), crear_contactos())
 
     herramientas.recuperar_datos_candidato("python")
     herramientas.consultar_guia_cartas("saludo")
@@ -71,7 +88,7 @@ class ModeloGuionizado(FakeMessagesListChatModel):
 
 def test_el_agente_invoca_buscar_ofertas_y_responde():
     repositorio = RepositorioOfertasFijo()
-    herramientas = HerramientasCandidaturas(repositorio, RecuperadorEspia(), RegistroOfertas())
+    herramientas = HerramientasCandidaturas(repositorio, RecuperadorEspia(), RegistroOfertas(), crear_contactos())
     modelo = ModeloGuionizado(
         responses=[
             AIMessage(
@@ -134,7 +151,7 @@ class ServicioBorradoresEspia:
 
 def crear_agente_con_borrador(servicio: ServicioBorradoresEspia):
     registro = RegistroOfertas()
-    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia(), registro)
+    herramientas = HerramientasCandidaturas(RepositorioOfertasFijo(), RecuperadorEspia(), registro, crear_contactos())
     modelo = ModeloGuionizado(
         responses=[
             AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
@@ -149,7 +166,7 @@ def crear_agente_con_borrador(servicio: ServicioBorradoresEspia):
             AIMessage(content="Listo."),
         ]
     )
-    borrador = HerramientaBorrador(servicio, registro, Path("cv.pdf"))
+    borrador = HerramientaBorrador(servicio, registro, crear_contactos(), Path("cv.pdf"))
     return crear_agente_candidaturas(modelo, herramientas, InMemorySaver(), borrador)
 
 
@@ -166,11 +183,45 @@ def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
 
 
-def test_sin_correo_de_contacto_no_se_crea_borrador():
+OFERTA_SIN_CORREO = OfertaEmpleo("adzuna-1", "Backend", "Nubalia", "Madrid", "D", "https://oferta")
+
+
+def crear_registro_con(oferta: OfertaEmpleo) -> RegistroOfertas:
     registro = RegistroOfertas()
-    registro.recordar([OfertaEmpleo("x", "T", "E", "U", "D", "https://oferta")])
+    registro.recordar([oferta])
+    return registro
+
+
+def test_sin_correo_de_contacto_el_borrador_se_crea_sin_destinatario_y_con_el_enlace():
     servicio = ServicioBorradoresEspia()
+    herramienta = HerramientaBorrador(
+        servicio, crear_registro_con(OFERTA_SIN_CORREO), crear_contactos(), Path("cv.pdf")
+    )
 
-    resultado = HerramientaBorrador(servicio, registro, Path("cv.pdf")).crear_borrador("x", "A", "C")
+    resultado = herramienta.crear_borrador("adzuna-1", "A", "C")
 
-    assert "https://oferta" in resultado and servicio.borradores == []
+    assert servicio.borradores == [("A", None)]
+    assert "SIN destinatario" in resultado and "https://oferta" in resultado
+
+
+def test_el_borrador_usa_el_correo_que_encuentra_el_buscador_de_contactos():
+    servicio = ServicioBorradoresEspia()
+    buscador = BuscadorContactoFijo([ContactoEmpresa("rrhh@nubalia.es", "hr", 90)])
+    herramienta = HerramientaBorrador(
+        servicio, crear_registro_con(OFERTA_SIN_CORREO), crear_contactos(buscador), Path("cv.pdf")
+    )
+
+    herramienta.crear_borrador("adzuna-1", "A", "C")
+
+    assert servicio.borradores == [("A", "rrhh@nubalia.es")]
+
+
+def test_obtener_oferta_muestra_el_correo_encontrado_y_lo_recuerda():
+    buscador = BuscadorContactoFijo([ContactoEmpresa("empleo@nubalia.es")])
+    registro = crear_registro_con(OFERTA_SIN_CORREO)
+    herramientas = HerramientasCandidaturas(
+        RepositorioOfertasFijo(), RecuperadorEspia(), registro, crear_contactos(buscador)
+    )
+
+    assert "empleo@nubalia.es" in herramientas.obtener_oferta("adzuna-1")
+    assert registro.obtener("adzuna-1").correo_contacto == "empleo@nubalia.es"

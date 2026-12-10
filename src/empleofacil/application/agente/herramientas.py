@@ -3,6 +3,7 @@
 from langchain_core.tools import BaseTool, tool
 
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo, TipoConocimiento
 from empleofacil.domain.puertos import RecuperadorConocimiento, RepositorioOfertas
 
@@ -10,7 +11,7 @@ FRAGMENTOS_POR_CONSULTA = 4
 
 
 def formatear_resumen_oferta(oferta: OfertaEmpleo) -> str:
-    contacto = oferta.correo_contacto or "sin correo de contacto"
+    contacto = oferta.correo_contacto or "correo no publicado"
     return f"[{oferta.identificador}] {oferta.titulo} · {oferta.empresa} · {oferta.ubicacion} · {contacto}"
 
 
@@ -36,10 +37,12 @@ class HerramientasCandidaturas:
         repositorio_ofertas: RepositorioOfertas,
         recuperador: RecuperadorConocimiento,
         registro: RegistroOfertas,
+        contactos: ServicioContactoOfertas,
     ) -> None:
         self._repositorio_ofertas = repositorio_ofertas
         self._recuperador = recuperador
         self._registro = registro
+        self._contactos = contactos
 
     def buscar_ofertas(self, consulta: str, ubicacion: str | None = None) -> str:
         ofertas = self._repositorio_ofertas.buscar(consulta, ubicacion)
@@ -52,6 +55,9 @@ class HerramientasCandidaturas:
         oferta = self._registro.obtener(identificador)
         if oferta is None:
             return f"No conozco la oferta {identificador}. Búscala antes con buscar_ofertas."
+        # Se busca el correo aquí y no al listar, para gastar una consulta solo por oferta elegida.
+        oferta = self._contactos.completar(oferta)
+        self._registro.recordar([oferta])
         return formatear_oferta_completa(oferta)
 
     def recuperar_datos_candidato(self, consulta: str) -> str:

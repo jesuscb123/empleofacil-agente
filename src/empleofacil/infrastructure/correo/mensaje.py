@@ -8,10 +8,11 @@ from empleofacil.domain.modelos import CartaPresentacion
 
 
 def construir_correo_candidatura(
-    carta: CartaPresentacion, ruta_cv: Path, destinatario: str
+    carta: CartaPresentacion, ruta_cv: Path, destinatario: str | None
 ) -> EmailMessage:
     correo = EmailMessage()
-    correo["To"] = destinatario
+    if destinatario:
+        correo["To"] = destinatario
     correo["Subject"] = carta.asunto
     correo.set_content(carta.cuerpo)
 

@@ -3,7 +3,7 @@
 import httpx
 
 from empleofacil.config import CredencialesAdzuna
-from empleofacil.domain.modelos import OfertaEmpleo
+from empleofacil.domain.modelos import EMPRESA_NO_INDICADA, OfertaEmpleo
 
 URL_BUSQUEDA_ESPANA = "https://api.adzuna.com/v1/api/jobs/es/search/1"
 
@@ -44,11 +44,11 @@ class RepositorioOfertasAdzuna:
 
     @staticmethod
     def _a_oferta(resultado: dict) -> OfertaEmpleo:
-        # Adzuna no publica el correo de contacto: la candidatura se hace desde la URL.
+        # Adzuna no publica el correo de contacto: se busca después con BuscadorContactoEmpresa.
         return OfertaEmpleo(
             identificador=f"adzuna-{resultado['id']}",
             titulo=resultado.get("title", ""),
-            empresa=resultado.get("company", {}).get("display_name", "Empresa no indicada"),
+            empresa=resultado.get("company", {}).get("display_name", EMPRESA_NO_INDICADA),
             ubicacion=resultado.get("location", {}).get("display_name", ""),
             descripcion=resultado.get("description", ""),
             url=resultado.get("redirect_url", ""),

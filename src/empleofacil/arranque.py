@@ -9,10 +9,12 @@ from empleofacil.application.agente.fabrica import crear_agente_candidaturas
 from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.config import (
     ConfiguracionGmail,
     ConfiguracionOpenRouter,
     ConfiguracionTrazas,
+    cargar_clave_hunter,
     cargar_credenciales_adzuna,
 )
 from empleofacil.infrastructure.observabilidad.anonimizador import AnonimizadorDatosPersonales
@@ -22,7 +24,9 @@ from empleofacil.infrastructure.correo.gmail import (
     ServicioBorradoresGmail,
     crear_cliente_gmail,
 )
-from empleofacil.domain.puertos import RepositorioOfertas
+from empleofacil.domain.puertos import BuscadorContactoEmpresa, RepositorioOfertas
+from empleofacil.infrastructure.contactos.hunter import BuscadorContactoHunter
+from empleofacil.infrastructure.contactos.sin_buscador import BuscadorContactoNulo
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
 from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
 from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
@@ -57,13 +61,23 @@ def construir_repositorio_ofertas(cliente_http: httpx.Client) -> RepositorioOfer
     return RepositorioOfertasCombinado(fuentes)
 
 
+def construir_servicio_contactos(cliente_http: httpx.Client) -> ServicioContactoOfertas:
+    clave_hunter = cargar_clave_hunter()
+    buscador: BuscadorContactoEmpresa = (
+        BuscadorContactoHunter(clave_hunter, cliente_http) if clave_hunter else BuscadorContactoNulo()
+    )
+    return ServicioContactoOfertas(buscador)
+
+
 def construir_herramienta_borrador(
-    configuracion_gmail: ConfiguracionGmail | None, registro: RegistroOfertas
+    configuracion_gmail: ConfiguracionGmail | None,
+    registro: RegistroOfertas,
+    contactos: ServicioContactoOfertas,
 ) -> HerramientaBorrador | None:
     if configuracion_gmail is None:
         return None
     servicio = ServicioBorradoresGmail(crear_cliente_gmail(configuracion_gmail.token_json))
-    return HerramientaBorrador(servicio, registro, configuracion_gmail.ruta_cv)
+    return HerramientaBorrador(servicio, registro, contactos, configuracion_gmail.ruta_cv)
 
 
 def construir_agente(
@@ -77,15 +91,16 @@ def construir_agente(
     if recuperador.cantidad_fragmentos() == 0:
         raise IndiceVacioError()
     registro = RegistroOfertas()
+    contactos = construir_servicio_contactos(cliente_http)
     herramientas = HerramientasCandidaturas(
-        construir_repositorio_ofertas(cliente_http), recuperador, registro
+        construir_repositorio_ofertas(cliente_http), recuperador, registro, contactos
     )
     modelo = crear_modelo_chat(configuracion_modelo)
     return crear_agente_candidaturas(
         modelo,
         herramientas,
         InMemorySaver(),
-        construir_herramienta_borrador(configuracion_gmail, registro),
+        construir_herramienta_borrador(configuracion_gmail, registro, contactos),
     )
 
 
@@ -116,6 +131,7 @@ def construir_fabrica_sesiones(
         modelo=crear_modelo_chat(configuracion_modelo),
         embeddings=crear_generador_e5(),
         repositorio_ofertas=construir_repositorio_ofertas(cliente_http),
+        contactos=construir_servicio_contactos(cliente_http),
         servicio_borradores=servicio_borradores,
         trazador=construir_trazador(configuracion_trazas),
         rutas_documentacion_empresa=sorted(CARPETA_CONOCIMIENTO_EMPRESA.glob("*.md")),

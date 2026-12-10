@@ -49,6 +49,17 @@ def test_crea_borrador_con_destinatario_asunto_cuerpo_y_cv_adjunto(tmp_path: Pat
     assert adjuntos[0].get_payload(decode=True) == b"%PDF-1.4 contenido"
 
 
+def test_sin_destinatario_el_borrador_no_lleva_campo_para(tmp_path: Path):
+    ruta_cv = tmp_path / "cv.pdf"
+    ruta_cv.write_bytes(b"%PDF-1.4")
+    cliente = ClienteGmailFalso()
+
+    borrador = ServicioBorradoresGmail(cliente).crear_borrador(CARTA, ruta_cv, None)
+
+    correo = message_from_bytes(base64.urlsafe_b64decode(cliente.cuerpo_recibido["message"]["raw"]), policy=policy.default)
+    assert borrador.destinatario is None and correo["To"] is None
+
+
 import pytest  # noqa: E402
 
 from empleofacil.arranque import construir_servicio_borradores  # noqa: E402

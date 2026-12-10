@@ -6,6 +6,7 @@ from typing import Protocol
 from empleofacil.domain.modelos import (
     BorradorCreado,
     CartaPresentacion,
+    ContactoEmpresa,
     Documento,
     FragmentoConocimiento,
     OfertaEmpleo,
@@ -15,6 +16,16 @@ from empleofacil.domain.modelos import (
 
 class RepositorioOfertas(Protocol):
     def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]: ...
+
+
+class ErrorBusquedaContacto(Exception):
+    """La fuente de contactos no ha podido responder (clave inválida, cuota agotada, red...)."""
+
+
+class BuscadorContactoEmpresa(Protocol):
+    def buscar_contactos(self, empresa: str) -> list[ContactoEmpresa]:
+        """Devuelve solo buzones genéricos; lanza ErrorBusquedaContacto si la fuente falla."""
+        ...
 
 
 class CargadorDocumentos(Protocol):
@@ -43,5 +54,5 @@ class GeneradorEmbeddings(Protocol):
 
 class ServicioBorradores(Protocol):
     def crear_borrador(
-        self, carta: CartaPresentacion, ruta_cv: Path, destinatario: str
+        self, carta: CartaPresentacion, ruta_cv: Path, destinatario: str | None
     ) -> BorradorCreado: ...

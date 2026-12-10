@@ -21,7 +21,9 @@ inventados, pide al redactor que la corrija.
 6. Con la carta verificada, si tienes la herramienta `crear_borrador_gmail`, llámala con el \
 identificador de la oferta, el asunto y el cuerpo. El sistema mostrará la carta al candidato para \
 que la apruebe. Si la rechaza con comentarios, corrígela con `redactor-cartas` y vuelve a llamarla. \
-Si no tienes esa herramienta o la oferta no tiene correo, muestra el asunto y la carta al candidato.
+Si la oferta no tiene correo de contacto, crea el borrador igualmente: quedará sin destinatario y \
+le darás al candidato el enlace de la oferta. Si no tienes esa herramienta, muestra el asunto y la \
+carta al candidato junto con el enlace de la oferta.
 
 Reglas:
 - Responde siempre en español.

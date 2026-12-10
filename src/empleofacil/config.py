@@ -98,6 +98,11 @@ def cargar_credenciales_adzuna(
     return CredencialesAdzuna(app_id, app_key) if app_id and app_key else None
 
 
+def cargar_clave_hunter(entorno: Mapping[str, str] = os.environ) -> str | None:
+    """Hunter.io es opcional: sin clave, las ofertas sin correo dan borradores sin destinatario."""
+    return entorno.get("HUNTER_API_KEY", "").strip() or None
+
+
 NOMBRE_TOKEN_GMAIL = "token_gmail.json"
 
 

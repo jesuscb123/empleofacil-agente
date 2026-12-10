@@ -15,6 +15,7 @@ from empleofacil.application.agente.fabrica import crear_agente_candidaturas
 from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.conversacion import ConversacionCandidatura
 from empleofacil.application.indexacion import ResultadoIndexacion, ServicioIndexacion
 from empleofacil.domain.modelos import TipoConocimiento
@@ -57,6 +58,7 @@ class FabricaSesiones:
         modelo: BaseChatModel,
         embeddings: GeneradorEmbeddings,
         repositorio_ofertas: RepositorioOfertas,
+        contactos: ServicioContactoOfertas,
         servicio_borradores: ServicioBorradores | None,
         trazador: Trazador,
         rutas_documentacion_empresa: list[Path],
@@ -66,6 +68,7 @@ class FabricaSesiones:
         self._modelo = modelo
         self._embeddings = embeddings
         self._repositorio_ofertas = repositorio_ofertas
+        self._contactos = contactos  # Compartido: la caché por empresa ahorra créditos de Hunter.
         self._servicio_borradores = servicio_borradores
         self._trazador = trazador
         self._rutas_documentacion_empresa = rutas_documentacion_empresa
@@ -91,9 +94,11 @@ class FabricaSesiones:
         indexacion = self._indexar(almacen, ruta_cv)
 
         registro = RegistroOfertas()
-        herramientas = HerramientasCandidaturas(self._repositorio_ofertas, almacen, registro)
+        herramientas = HerramientasCandidaturas(
+            self._repositorio_ofertas, almacen, registro, self._contactos
+        )
         borrador = (
-            HerramientaBorrador(self._servicio_borradores, registro, ruta_cv)
+            HerramientaBorrador(self._servicio_borradores, registro, self._contactos, ruta_cv)
             if self._servicio_borradores
             else None
         )
