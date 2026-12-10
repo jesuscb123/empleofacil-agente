@@ -11,6 +11,7 @@ try:
 except ImportError:
     pass
 
+import logging
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from empleofacil.arranque import CARPETA_PRIVADA, construir_fabrica_sesiones
+from empleofacil.arranque import CARPETA_PRIVADA, construir_fabrica_sesiones, describir_fuentes_externas
 from empleofacil.config import (
     ConfiguracionSpace,
     cargar_configuracion_openrouter,
@@ -57,7 +58,10 @@ def validador_contrasena(clave: str | None):
     return (lambda _usuario, contrasena: contrasena == clave) if clave else None
 
 
+# WARNING y no INFO: a nivel INFO httpx escribiría las URL de Adzuna y Hunter con sus claves.
+logging.basicConfig(level=logging.WARNING, format="⚠️  %(name)s: %(message)s")
 load_dotenv()
+print(describir_fuentes_externas())
 configuracion_space = cargar_configuracion_space()
 demo = construir_demo(configuracion_space)
 

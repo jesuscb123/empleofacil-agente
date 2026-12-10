@@ -19,4 +19,7 @@ class RepositorioOfertasConRespaldo:
         except ErrorFuenteOfertas as error:
             registro_eventos.warning("%s Se usan las ofertas de ejemplo.", error)
             ofertas = []
-        return ofertas or self._respaldo.buscar(consulta, ubicacion)
+        if ofertas:
+            return ofertas
+        registro_eventos.warning("La fuente principal no tiene ofertas para %r: se usan las de ejemplo.", consulta)
+        return self._respaldo.buscar(consulta, ubicacion)

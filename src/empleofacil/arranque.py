@@ -53,6 +53,17 @@ RUTA_INDICE = RAIZ_PROYECTO / "data" / "indice"
 CARPETA_PRIVADA = RAIZ_PROYECTO / "data" / "privado"
 
 
+def describir_fuentes_externas() -> str:
+    """Resumen para la consola al arrancar: qué fuentes reales están activas y cuáles faltan."""
+    adzuna = (
+        "Adzuna activo (las ofertas de ejemplo solo si Adzuna no encuentra nada)"
+        if cargar_credenciales_adzuna()
+        else "Adzuna NO configurado (faltan ADZUNA_APP_ID/ADZUNA_APP_KEY): solo ofertas de ejemplo"
+    )
+    hunter = "Hunter activo" if cargar_clave_hunter() else "Hunter NO configurado (falta HUNTER_API_KEY)"
+    return f"🔌 {adzuna} · {hunter}"
+
+
 def construir_repositorio_ofertas(cliente_http: httpx.Client) -> RepositorioOfertas:
     catalogo = RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)
     credenciales = cargar_credenciales_adzuna()
