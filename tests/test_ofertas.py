@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import httpx
@@ -22,7 +21,7 @@ def crear_oferta(identificador: str, titulo: str, ubicacion: str = "Madrid") -> 
 def test_catalogo_busca_sin_distinguir_tildes_ni_mayusculas():
     catalogo = RepositorioOfertasCatalogo([crear_oferta("1", "Técnico de Programación")])
 
-    assert [o.identificador for o in catalogo.buscar("PROGRAMACION")] == ["1"]
+    assert [oferta.identificador for oferta in catalogo.buscar("PROGRAMACION")] == ["1"]
 
 
 def test_catalogo_filtra_por_ubicacion():
@@ -30,7 +29,7 @@ def test_catalogo_filtra_por_ubicacion():
         [crear_oferta("1", "Python", "Madrid"), crear_oferta("2", "Python", "Cádiz")]
     )
 
-    assert [o.identificador for o in catalogo.buscar("python", "cadiz")] == ["2"]
+    assert [oferta.identificador for oferta in catalogo.buscar("python", "cadiz")] == ["2"]
 
 
 def test_el_catalogo_de_ejemplo_se_carga_y_tiene_ofertas_con_correo():
@@ -110,7 +109,7 @@ RESPALDO = FuenteFija([crear_oferta("ejemplo", "Ejemplo")])
 
 
 def identificadores(repositorio) -> list[str]:
-    return [o.identificador for o in repositorio.buscar("x")]
+    return [oferta.identificador for oferta in repositorio.buscar("x")]
 
 
 def test_si_la_fuente_principal_tiene_ofertas_no_se_muestran_las_de_ejemplo():

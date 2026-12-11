@@ -1,9 +1,8 @@
 """Trazas de cada turno del agente en Langfuse, con datos personales anonimizados."""
 
-from contextlib import AbstractContextManager, contextmanager, nullcontext
-from typing import Iterator, Protocol
-
 import logging
+from contextlib import AbstractContextManager, contextmanager, nullcontext
+from typing import Iterator
 
 import httpx
 from langchain_core.callbacks import BaseCallbackHandler
@@ -11,22 +10,11 @@ from langfuse import Langfuse, propagate_attributes
 from langfuse.api.core.api_error import ApiError
 from langfuse.langchain import CallbackHandler
 
-
 registro = logging.getLogger(__name__)
 
 
-class Trazador(Protocol):
-    def callbacks(self) -> list[BaseCallbackHandler]: ...
-
-    def turno(self, id_sesion: str, mensaje: str) -> AbstractContextManager[None]: ...
-
-    def url_ultima_traza(self) -> str | None: ...
-
-    def cerrar(self) -> None: ...
-
-
 class TrazadorNulo:
-    """Se usa cuando Langfuse no está configurado: el agente funciona igual, sin trazas."""
+    """Implementa el puerto Trazador sin hacer nada: se usa cuando Langfuse no está configurado."""
 
     def callbacks(self) -> list[BaseCallbackHandler]:
         return []

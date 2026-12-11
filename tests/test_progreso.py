@@ -32,7 +32,7 @@ from empleofacil.infrastructure.llm.openrouter import MedidorGastoOpenRouter  # 
 def test_medidor_de_gasto_resta_el_uso_inicial_de_la_clave():
     usos = iter([1.20, 1.35])
     cliente = httpx.Client(
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"data": {"usage": next(usos)}}))
+        transport=httpx.MockTransport(lambda _peticion: httpx.Response(200, json={"data": {"usage": next(usos)}}))
     )
     medidor = MedidorGastoOpenRouter(ConfiguracionOpenRouter("clave", "modelo"), cliente)
 

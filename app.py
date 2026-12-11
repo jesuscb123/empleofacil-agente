@@ -14,6 +14,7 @@ except ImportError:
 import logging
 import sys
 from pathlib import Path
+from typing import Callable
 
 import gradio as gr
 import httpx
@@ -36,26 +37,35 @@ from empleofacil.sesiones import LimitesSesion
 MENSAJE_ACCESO = "Demo de EmpleoFácil. Introduce cualquier usuario y la contraseña que te han facilitado."
 
 
-def construir_demo(configuracion_space: ConfiguracionSpace) -> gr.Blocks:
+def calcular_limites(configuracion_space: ConfiguracionSpace) -> LimitesSesion:
     limites_gasto = cargar_limites_gasto()
-    limites = LimitesSesion(
+    return LimitesSesion(
         presupuesto_sesion_usd=limites_gasto.presupuesto_sesion_usd,
         presupuesto_total_usd=configuracion_space.presupuesto_total_usd,
         pasos_maximos_agente=limites_gasto.pasos_maximos_agente,
     )
+
+
+def construir_demo(configuracion_space: ConfiguracionSpace) -> gr.Blocks:
     fabrica = construir_fabrica_sesiones(
         httpx.Client(timeout=20),
         cargar_configuracion_openrouter(),
         cargar_token_gmail(CARPETA_PRIVADA),
         cargar_configuracion_trazas(),
-        limites,
+        calcular_limites(configuracion_space),
     )
     return InterfazCandidaturas(fabrica).construir()
 
 
-def validador_contrasena(clave: str | None):
-    # Cualquier nombre de usuario vale: solo se comprueba la contraseña.
-    return (lambda _usuario, contrasena: contrasena == clave) if clave else None
+def validador_contrasena(clave: str | None) -> Callable[[str, str], bool] | None:
+    """Sin clave no se pide contraseña. Cualquier nombre de usuario vale: solo se comprueba la contraseña."""
+    if not clave:
+        return None
+
+    def contrasena_correcta(_usuario: str, contrasena: str) -> bool:
+        return contrasena == clave
+
+    return contrasena_correcta
 
 
 # WARNING y no INFO: a nivel INFO httpx escribiría las URL de Adzuna y Hunter con sus claves.

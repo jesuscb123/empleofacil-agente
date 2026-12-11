@@ -8,16 +8,18 @@ import queue
 import threading
 from typing import Callable, Iterator, TypeVar
 
-T = TypeVar("T")
-_FIN = object()
+Elemento = TypeVar("Elemento")
+_FIN = object()  # Marca que el hilo ya no producirá más elementos.
 
 
 class _ErrorEnHilo:
+    """Envuelve un error del hilo de trabajo para relanzarlo en el hilo que consume."""
+
     def __init__(self, error: BaseException) -> None:
         self.error = error
 
 
-def iterar_en_segundo_plano(producir: Callable[[], Iterator[T]]) -> Iterator[T]:
+def iterar_en_segundo_plano(producir: Callable[[], Iterator[Elemento]]) -> Iterator[Elemento]:
     cola: queue.Queue = queue.Queue()
 
     def trabajar() -> None:

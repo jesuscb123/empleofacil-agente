@@ -3,8 +3,8 @@
 import httpx
 
 from empleofacil.config import CredencialesAdzuna
+from empleofacil.domain.errores import ErrorFuenteOfertas
 from empleofacil.domain.modelos import EMPRESA_NO_INDICADA, OfertaEmpleo
-from empleofacil.domain.puertos import ErrorFuenteOfertas
 
 URL_BUSQUEDA_ESPANA = "https://api.adzuna.com/v1/api/jobs/es/search/1"
 
@@ -14,6 +14,8 @@ class ErrorAdzuna(ErrorFuenteOfertas):
 
 
 class RepositorioOfertasAdzuna:
+    """Implementa el puerto RepositorioOfertas. El cliente HTTP se inyecta para poder simularlo en los tests."""
+
     def __init__(
         self,
         credenciales: CredencialesAdzuna,
@@ -25,6 +27,10 @@ class RepositorioOfertasAdzuna:
         self._resultados_por_pagina = resultados_por_pagina
 
     def buscar(self, consulta: str, ubicacion: str | None = None) -> list[OfertaEmpleo]:
+        resultados = self._pedir_resultados(self._parametros_busqueda(consulta, ubicacion))
+        return [self._a_oferta(resultado) for resultado in resultados]
+
+    def _parametros_busqueda(self, consulta: str, ubicacion: str | None) -> dict:
         parametros = {
             "app_id": self._credenciales.app_id,
             "app_key": self._credenciales.app_key,
@@ -34,14 +40,16 @@ class RepositorioOfertasAdzuna:
         }
         if ubicacion:
             parametros["where"] = ubicacion
+        return parametros
 
+    def _pedir_resultados(self, parametros: dict) -> list[dict]:
         try:
             respuesta = self._cliente_http.get(URL_BUSQUEDA_ESPANA, params=parametros)
             respuesta.raise_for_status()
         except httpx.HTTPError as error:
             raise ErrorAdzuna(f"No se pudieron obtener ofertas de Adzuna: {error}") from error
 
-        return [self._a_oferta(resultado) for resultado in respuesta.json().get("results", [])]
+        return respuesta.json().get("results", [])
 
     @staticmethod
     def _a_oferta(resultado: dict) -> OfertaEmpleo:

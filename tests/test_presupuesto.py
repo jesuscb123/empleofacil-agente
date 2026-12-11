@@ -1,15 +1,9 @@
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
-from empleofacil.infrastructure.llm.presupuesto import GuardianPresupuesto, PresupuestoAgotadoError
-
-
-class MedidorFijo:
-    def __init__(self, gasto: float) -> None:
-        self.gasto = gasto
-
-    def gasto_desde_inicio(self) -> float:
-        return self.gasto
+from empleofacil.domain.errores import PresupuestoAgotadoError
+from empleofacil.infrastructure.llm.presupuesto import GuardianPresupuesto
+from dobles import MedidorFijo
 
 
 def test_deja_llamar_al_modelo_mientras_queda_presupuesto():
@@ -46,7 +40,7 @@ def crear_modelo_openrouter_simulado(coste: float) -> ChatOpenAI:
         "choices": [{"index": 0, "message": {"role": "assistant", "content": "hola"}, "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12, "cost": coste},
     }
-    cliente = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=respuesta)))
+    cliente = httpx.Client(transport=httpx.MockTransport(lambda _peticion: httpx.Response(200, json=respuesta)))
     return ChatOpenAI(model="anthropic/claude-haiku-5.5", api_key="x", base_url="https://openrouter.ai/api/v1", http_client=cliente)
 
 

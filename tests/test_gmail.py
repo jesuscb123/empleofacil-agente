@@ -45,7 +45,7 @@ def test_crea_borrador_con_destinatario_asunto_cuerpo_y_cv_adjunto(tmp_path: Pat
     assert correo["To"] == "rrhh@nubalia.example"
     assert correo["Subject"] == "Candidatura – Backend – Jesús"
     adjuntos = [parte for parte in correo.walk() if parte.get_filename()]
-    assert [(a.get_filename(), a.get_content_type()) for a in adjuntos] == [("cv.pdf", "application/pdf")]
+    assert [(adjunto.get_filename(), adjunto.get_content_type()) for adjunto in adjuntos] == [("cv.pdf", "application/pdf")]
     assert adjuntos[0].get_payload(decode=True) == b"%PDF-1.4 contenido"
 
 
@@ -77,3 +77,10 @@ def test_sin_token_se_explica_que_falta_el_secreto():
     servicio, aviso = construir_servicio_borradores(None)
 
     assert servicio is None and "GMAIL_TOKEN_JSON" in aviso
+
+
+def test_los_errores_de_gmail_son_errores_de_creacion_de_borrador():
+    from empleofacil.domain.errores import ErrorCreacionBorrador
+    from empleofacil.infrastructure.correo.gmail import ErrorGmail
+
+    assert issubclass(ErrorGmail, ErrorCreacionBorrador)

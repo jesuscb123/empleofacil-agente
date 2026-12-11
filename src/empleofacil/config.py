@@ -1,9 +1,21 @@
-"""Carga de la configuración de la aplicación desde variables de entorno."""
+"""Carga de la configuración de la aplicación desde variables de entorno.
+
+Cada función recibe el entorno como parámetro (por defecto, las variables del sistema).
+Así los tests pueden pasar un diccionario cualquiera sin tocar el entorno real.
+Aquí se validan los valores: si algo está mal, se avisa al arrancar y no a mitad de una conversación.
+"""
 
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Callable, Mapping, TypeVar
+
+Numero = TypeVar("Numero", int, float)
+
+VALORES_VERDADEROS = {"true", "1", "si", "sí"}
+SEPARADOR_DATOS_PRIVADOS = ";"
+NOMBRE_TOKEN_GMAIL = "token_gmail.json"
+URL_LANGFUSE_POR_DEFECTO = "https://cloud.langfuse.com"
 
 
 class ConfiguracionInvalidaError(Exception):
@@ -22,6 +34,52 @@ class ConfiguracionIncompletaError(Exception):
         )
 
 
+# --- Lectura de valores sueltos -------------------------------------------------------
+
+
+def leer_texto(entorno: Mapping[str, str], nombre: str) -> str:
+    """Devuelve el valor sin espacios alrededor, o "" si la variable no existe."""
+    return entorno.get(nombre, "").strip()
+
+
+def leer_texto_opcional(entorno: Mapping[str, str], nombre: str) -> str | None:
+    return leer_texto(entorno, nombre) or None
+
+
+def leer_booleano(entorno: Mapping[str, str], nombre: str, por_defecto: bool) -> bool:
+    valor = leer_texto(entorno, nombre).lower()
+    if not valor:
+        return por_defecto
+    return valor in VALORES_VERDADEROS
+
+
+def leer_numero(
+    entorno: Mapping[str, str], nombre: str, por_defecto: Numero, tipo: Callable[[str], Numero]
+) -> Numero:
+    """Lee un número positivo; si la variable no está, usa el valor por defecto."""
+    valor = leer_texto(entorno, nombre)
+    if not valor:
+        return por_defecto
+    try:
+        numero = tipo(valor)
+    except ValueError as error:
+        raise ConfiguracionInvalidaError(
+            f"{nombre} debe ser un número (valor actual: {valor!r})."
+        ) from error
+    if numero <= 0:
+        raise ConfiguracionInvalidaError(f"{nombre} debe ser mayor que cero.")
+    return numero
+
+
+def leer_lista(entorno: Mapping[str, str], nombre: str, separador: str) -> list[str]:
+    """Parte el valor por el separador y descarta los trozos vacíos."""
+    trozos = entorno.get(nombre, "").split(separador)
+    return [trozo for trozo in trozos if trozo.strip()]
+
+
+# --- Modelo de lenguaje (OpenRouter) -------------------------------------------------------
+
+
 @dataclass(frozen=True)
 class ConfiguracionOpenRouter:
     api_key: str
@@ -36,23 +94,24 @@ class ConfiguracionOpenRouter:
 def cargar_configuracion_openrouter(
     entorno: Mapping[str, str] = os.environ,
 ) -> ConfiguracionOpenRouter:
-    """Lee la configuración de OpenRouter; el entorno se inyecta para poder testearla."""
-    api_key = entorno.get("OPENROUTER_API_KEY", "").strip()
-    modelo = entorno.get("OPENROUTER_MODEL", "").strip()
-
-    faltantes = [
-        nombre
-        for nombre, valor in (("OPENROUTER_API_KEY", api_key), ("OPENROUTER_MODEL", modelo))
-        if not valor
-    ]
-    if faltantes:
-        raise ConfiguracionIncompletaError(faltantes)
-
+    """OpenRouter es obligatorio: sin clave o sin modelo se lanza ConfiguracionIncompletaError."""
+    api_key = leer_texto(entorno, "OPENROUTER_API_KEY")
+    modelo = leer_texto(entorno, "OPENROUTER_MODEL")
+    comprobar_obligatorias({"OPENROUTER_API_KEY": api_key, "OPENROUTER_MODEL": modelo})
     return ConfiguracionOpenRouter(
         api_key=api_key,
         modelo=modelo,
         max_tokens_respuesta=leer_numero(entorno, "OPENROUTER_MAX_TOKENS", 4000, int),
     )
+
+
+def comprobar_obligatorias(valores_por_variable: dict[str, str]) -> None:
+    faltantes = [nombre for nombre, valor in valores_por_variable.items() if not valor]
+    if faltantes:
+        raise ConfiguracionIncompletaError(faltantes)
+
+
+# --- Límites de gasto ---------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -70,17 +129,7 @@ def cargar_limites_gasto(entorno: Mapping[str, str] = os.environ) -> LimitesGast
     )
 
 
-def leer_numero(entorno: Mapping[str, str], nombre: str, por_defecto, tipo):
-    valor = entorno.get(nombre, "").strip()
-    if not valor:
-        return por_defecto
-    try:
-        numero = tipo(valor)
-    except ValueError as error:
-        raise ConfiguracionInvalidaError(f"{nombre} debe ser un número (valor actual: {valor!r}).") from error
-    if numero <= 0:
-        raise ConfiguracionInvalidaError(f"{nombre} debe ser mayor que cero.")
-    return numero
+# --- Fuentes de ofertas y contactos ---------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -93,17 +142,19 @@ def cargar_credenciales_adzuna(
     entorno: Mapping[str, str] = os.environ,
 ) -> CredencialesAdzuna | None:
     """Adzuna es opcional: sin credenciales se devuelve None y solo se usa el catálogo."""
-    app_id = entorno.get("ADZUNA_APP_ID", "").strip()
-    app_key = entorno.get("ADZUNA_APP_KEY", "").strip()
-    return CredencialesAdzuna(app_id, app_key) if app_id and app_key else None
+    app_id = leer_texto(entorno, "ADZUNA_APP_ID")
+    app_key = leer_texto(entorno, "ADZUNA_APP_KEY")
+    if not (app_id and app_key):
+        return None
+    return CredencialesAdzuna(app_id, app_key)
 
 
 def cargar_clave_hunter(entorno: Mapping[str, str] = os.environ) -> str | None:
     """Hunter.io es opcional: sin clave, las ofertas sin correo dan borradores sin destinatario."""
-    return entorno.get("HUNTER_API_KEY", "").strip() or None
+    return leer_texto_opcional(entorno, "HUNTER_API_KEY")
 
 
-NOMBRE_TOKEN_GMAIL = "token_gmail.json"
+# --- Gmail ------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -113,30 +164,41 @@ class ConfiguracionGmail:
 
 
 def cargar_token_gmail(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> str | None:
-    """Token de GMAIL_TOKEN_JSON (secreto del Space) o de data/privado/token_gmail.json."""
-    token_json = entorno.get("GMAIL_TOKEN_JSON", "").strip()
+    """Token de GMAIL_TOKEN_JSON (secreto del Space) o, si no está, de data/privado/token_gmail.json."""
+    token_json = leer_texto(entorno, "GMAIL_TOKEN_JSON")
+    if token_json:
+        return token_json
     ruta_token = carpeta_privada / NOMBRE_TOKEN_GMAIL
-    if not token_json and ruta_token.exists():
-        token_json = ruta_token.read_text(encoding="utf-8")
-    return token_json or None
+    if ruta_token.exists():
+        return ruta_token.read_text(encoding="utf-8").strip() or None
+    return None
+
+
+def buscar_ruta_cv(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> Path | None:
+    """El CV es el indicado en CV_RUTA o, si no, el primer PDF de data/privado (por orden alfabético)."""
+    ruta_configurada = leer_texto(entorno, "CV_RUTA")
+    ruta_cv = Path(ruta_configurada) if ruta_configurada else _primer_pdf(carpeta_privada)
+    if ruta_cv is None or not ruta_cv.exists():
+        return None
+    return ruta_cv
+
+
+def _primer_pdf(carpeta: Path) -> Path | None:
+    return next(iter(sorted(carpeta.glob("*.pdf"))), None)
 
 
 def cargar_configuracion_gmail(
     carpeta_privada: Path, entorno: Mapping[str, str] = os.environ
 ) -> ConfiguracionGmail | None:
-    """Gmail es opcional: devuelve None si falta el token o el CV.
-
-    El CV se toma de CV_RUTA o del primer PDF de data/privado.
-    """
+    """Gmail es opcional: devuelve None si falta el token o el CV que se adjuntará."""
     token_json = cargar_token_gmail(carpeta_privada, entorno)
-    ruta_cv_configurada = entorno.get("CV_RUTA", "").strip()
-    ruta_cv = Path(ruta_cv_configurada) if ruta_cv_configurada else next(
-        iter(sorted(carpeta_privada.glob("*.pdf"))), None
-    )
-
-    if not token_json or ruta_cv is None or not ruta_cv.exists():
+    ruta_cv = buscar_ruta_cv(carpeta_privada, entorno)
+    if token_json is None or ruta_cv is None:
         return None
     return ConfiguracionGmail(token_json=token_json, ruta_cv=ruta_cv)
+
+
+# --- Space de Hugging Face ------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -149,9 +211,12 @@ class ConfiguracionSpace:
 
 def cargar_configuracion_space(entorno: Mapping[str, str] = os.environ) -> ConfiguracionSpace:
     return ConfiguracionSpace(
-        clave_acceso=entorno.get("CLAVE_ACCESO", "").strip() or None,
+        clave_acceso=leer_texto_opcional(entorno, "CLAVE_ACCESO"),
         presupuesto_total_usd=leer_numero(entorno, "PRESUPUESTO_TOTAL_USD", 5.0, float),
     )
+
+
+# --- Trazas (Langfuse) ---------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -169,14 +234,14 @@ def cargar_configuracion_trazas(entorno: Mapping[str, str] = os.environ) -> Conf
     DATOS_PRIVADOS_TRAZAS: textos separados por ";" que se ocultarán en las trazas
     (nombre completo, dirección...). Correos, teléfonos y DNI se ocultan siempre.
     """
-    public_key = entorno.get("LANGFUSE_PUBLIC_KEY", "").strip()
-    secret_key = entorno.get("LANGFUSE_SECRET_KEY", "").strip()
+    public_key = leer_texto(entorno, "LANGFUSE_PUBLIC_KEY")
+    secret_key = leer_texto(entorno, "LANGFUSE_SECRET_KEY")
     if not (public_key and secret_key):
         return None
     return ConfiguracionTrazas(
         public_key=public_key,
         secret_key=secret_key,
-        url_base=entorno.get("LANGFUSE_BASE_URL", "").strip() or "https://cloud.langfuse.com",
-        trazas_publicas=entorno.get("TRAZAS_PUBLICAS", "true").strip().lower() in {"true", "1", "si", "sí"},
-        terminos_privados=[t for t in entorno.get("DATOS_PRIVADOS_TRAZAS", "").split(";") if t.strip()],
+        url_base=leer_texto(entorno, "LANGFUSE_BASE_URL") or URL_LANGFUSE_POR_DEFECTO,
+        trazas_publicas=leer_booleano(entorno, "TRAZAS_PUBLICAS", por_defecto=True),
+        terminos_privados=leer_lista(entorno, "DATOS_PRIVADOS_TRAZAS", SEPARADOR_DATOS_PRIVADOS),
     )

@@ -12,13 +12,15 @@ from dotenv import load_dotenv
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
+from empleofacil.arranque import construir_repositorio_ofertas
 from empleofacil.config import cargar_credenciales_adzuna
-from empleofacil.domain.puertos import RepositorioOfertas
-from empleofacil.infrastructure.ofertas.adzuna import RepositorioOfertasAdzuna
-from empleofacil.infrastructure.ofertas.catalogo_local import RepositorioOfertasCatalogo
-from empleofacil.infrastructure.ofertas.con_respaldo import RepositorioOfertasConRespaldo
+from empleofacil.domain.modelos import OfertaEmpleo
 
-RUTA_CATALOGO = RAIZ / "data" / "ofertas" / "catalogo_ejemplo.json"
+
+def mostrar_oferta(oferta: OfertaEmpleo) -> None:
+    contacto = oferta.correo_contacto or "sin correo (candidatura por URL)"
+    print(f"- [{oferta.identificador}] {oferta.titulo} · {oferta.empresa} · {oferta.ubicacion}")
+    print(f"  {contacto} · {oferta.url}")
 
 
 def main() -> int:
@@ -29,23 +31,15 @@ def main() -> int:
     consulta = sys.argv[1]
     ubicacion = sys.argv[2] if len(sys.argv) > 2 else None
 
-    repositorio: RepositorioOfertas = RepositorioOfertasCatalogo.desde_json(RUTA_CATALOGO)
-    credenciales = cargar_credenciales_adzuna()
+    if cargar_credenciales_adzuna() is None:
+        print("ℹ️  Adzuna no configurado: solo se busca en el catálogo de ejemplo.")
+    # Mismo montaje que usa el agente: si Adzuna falla o no encuentra nada, salen las del catálogo.
     with httpx.Client(timeout=20) as cliente_http:
-        if credenciales:
-            # Si Adzuna falla o no encuentra nada, se muestran las del catálogo.
-            repositorio = RepositorioOfertasConRespaldo(
-                RepositorioOfertasAdzuna(credenciales, cliente_http), repositorio
-            )
-        else:
-            print("ℹ️  Adzuna no configurado: solo se busca en el catálogo de ejemplo.")
-        ofertas = repositorio.buscar(consulta, ubicacion)
+        ofertas = construir_repositorio_ofertas(cliente_http).buscar(consulta, ubicacion)
 
     print(f"🔎 {len(ofertas)} ofertas para «{consulta}»\n")
     for oferta in ofertas:
-        contacto = oferta.correo_contacto or "sin correo (candidatura por URL)"
-        print(f"- [{oferta.identificador}] {oferta.titulo} · {oferta.empresa} · {oferta.ubicacion}")
-        print(f"  {contacto} · {oferta.url}")
+        mostrar_oferta(oferta)
     return 0
 
 

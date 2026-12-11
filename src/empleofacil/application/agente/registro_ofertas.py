@@ -4,13 +4,17 @@ from empleofacil.domain.modelos import OfertaEmpleo
 
 
 class RegistroOfertas:
-    """Adzuna no permite pedir una oferta suelta, así que se recuerdan las ya encontradas."""
+    """Memoria de las ofertas ya mostradas al candidato.
+
+    Hace falta porque Adzuna no permite pedir una oferta suelta: cuando el candidato elige
+    una, se recupera de aquí.
+    """
 
     def __init__(self) -> None:
-        self._ofertas: dict[str, OfertaEmpleo] = {}
+        self._ofertas_por_identificador: dict[str, OfertaEmpleo] = {}
 
     def recordar(self, ofertas: list[OfertaEmpleo]) -> None:
-        self._ofertas.update({oferta.identificador: oferta for oferta in ofertas})
+        self._ofertas_por_identificador.update({oferta.identificador: oferta for oferta in ofertas})
 
     def obtener(self, identificador: str) -> OfertaEmpleo | None:
-        return self._ofertas.get(identificador)
+        return self._ofertas_por_identificador.get(identificador)

@@ -4,9 +4,9 @@ import pytest
 from empleofacil.application.contactos import ServicioContactoOfertas, elegir_correo_candidatura
 from empleofacil.config import cargar_clave_hunter
 from empleofacil.domain.modelos import EMPRESA_NO_INDICADA, ContactoEmpresa, OfertaEmpleo
-from empleofacil.domain.puertos import ErrorBusquedaContacto
+from empleofacil.domain.errores import ErrorBusquedaContacto
 from empleofacil.infrastructure.contactos.hunter import BuscadorContactoHunter
-from test_agente import BuscadorContactoFijo
+from dobles import BuscadorContactoFijo
 
 
 def crear_oferta(empresa: str = "Nubalia", correo: str | None = None) -> OfertaEmpleo:
@@ -89,7 +89,7 @@ def test_hunter_pide_solo_correos_genericos_por_nombre_de_empresa():
             ]
         }
     }
-    hunter, peticiones = crear_hunter(lambda _: httpx.Response(200, json=respuesta))
+    hunter, peticiones = crear_hunter(lambda _peticion: httpx.Response(200, json=respuesta))
 
     contactos = hunter.buscar_contactos("Nubalia")
 
@@ -100,7 +100,7 @@ def test_hunter_pide_solo_correos_genericos_por_nombre_de_empresa():
 
 @pytest.mark.parametrize("codigo, motivo", [(401, "no es válida"), (429, "créditos")])
 def test_hunter_traduce_los_errores_http(codigo, motivo):
-    hunter, _ = crear_hunter(lambda _: httpx.Response(codigo, json={"errors": []}))
+    hunter, _ = crear_hunter(lambda _peticion: httpx.Response(codigo, json={"errors": []}))
 
     with pytest.raises(ErrorBusquedaContacto, match=motivo):
         hunter.buscar_contactos("Nubalia")

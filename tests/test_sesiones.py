@@ -6,13 +6,17 @@ from langchain_core.outputs import LLMResult
 
 from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.conversacion import EventoAprobacionPendiente, EventoMensaje, EventoRespuesta
-from empleofacil.domain.modelos import TipoConocimiento
-from empleofacil.infrastructure.llm.presupuesto import PresupuestoAgotadoError
+from empleofacil.domain.errores import PresupuestoAgotadoError
 from empleofacil.infrastructure.observabilidad.trazas import TrazadorNulo
 from empleofacil.sesiones import FabricaSesiones, LimitesSesion
 from empleofacil.infrastructure.contactos.sin_buscador import BuscadorContactoNulo
-from test_agente import ModeloGuionizado, RepositorioOfertasFijo, ServicioBorradoresEspia
-from test_almacen_chroma import EmbeddingsPorPalabrasClave
+from dobles import (
+    EmbeddingsPorPalabrasClave,
+    ModeloGuionizado,
+    RepositorioOfertasFijo,
+    ServicioBorradoresEspia,
+    crear_cv,
+)
 
 LIMITES = LimitesSesion(presupuesto_sesion_usd=0.5, presupuesto_total_usd=5.0, pasos_maximos_agente=20)
 
@@ -34,12 +38,6 @@ def crear_fabrica(
     )
 
 
-def crear_cv(tmp_path: Path, nombre: str = "cv.md") -> Path:
-    ruta = tmp_path / nombre
-    ruta.write_text("Proyecto en Python con Django", encoding="utf-8")
-    return ruta
-
-
 def test_cada_sesion_indexa_su_propio_cv(tmp_path: Path):
     fabrica = crear_fabrica(tmp_path, [AIMessage(content="hola")])
 
@@ -58,7 +56,11 @@ def test_la_conversacion_emite_mensajes_y_respuesta_final(tmp_path: Path):
 
     eventos = list(sesion.conversacion.enviar("¿Qué sé hacer?"))
 
-    resultado_herramienta = [e.mensaje.content for e in eventos if isinstance(e, EventoMensaje) and e.mensaje.type == "tool"]
+    resultado_herramienta = [
+        evento.mensaje.content
+        for evento in eventos
+        if isinstance(evento, EventoMensaje) and evento.mensaje.type == "tool"
+    ]
     assert "Django" in resultado_herramienta[0]
     assert eventos[-1] == EventoRespuesta("Tienes experiencia con Django.")
 

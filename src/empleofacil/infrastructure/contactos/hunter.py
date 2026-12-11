@@ -2,8 +2,8 @@
 
 import httpx
 
+from empleofacil.domain.errores import ErrorBusquedaContacto
 from empleofacil.domain.modelos import ContactoEmpresa
-from empleofacil.domain.puertos import ErrorBusquedaContacto
 
 URL_BUSQUEDA_DOMINIO = "https://api.hunter.io/v2/domain-search"
 # El plan gratuito no permite pedir más de 10 resultados por búsqueda.
@@ -21,6 +21,10 @@ class BuscadorContactoHunter:
         self._cliente_http = cliente_http
 
     def buscar_contactos(self, empresa: str) -> list[ContactoEmpresa]:
+        correos = self._pedir_correos(empresa)
+        return [self._a_contacto(correo) for correo in correos if correo.get("type") == "generic"]
+
+    def _pedir_correos(self, empresa: str) -> list[dict]:
         parametros = {
             "company": empresa,
             "type": "generic",
@@ -35,8 +39,7 @@ class BuscadorContactoHunter:
         except httpx.HTTPError as error:
             raise ErrorBusquedaContacto(f"No se pudo contactar con Hunter: {error}") from error
 
-        correos = respuesta.json().get("data", {}).get("emails", [])
-        return [self._a_contacto(correo) for correo in correos if correo.get("type") == "generic"]
+        return respuesta.json().get("data", {}).get("emails", [])
 
     @staticmethod
     def _a_contacto(correo: dict) -> ContactoEmpresa:
@@ -48,6 +51,7 @@ class BuscadorContactoHunter:
 
 
 def describir_error_hunter(codigo_estado: int) -> str:
+    """Explica en palabras sencillas los códigos de error que devuelve Hunter."""
     motivos = {
         401: "la clave HUNTER_API_KEY no es válida",
         403: "se ha superado el límite de peticiones por segundo",

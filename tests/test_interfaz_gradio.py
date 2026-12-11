@@ -3,8 +3,8 @@ from pathlib import Path
 from langchain_core.messages import AIMessage
 
 from empleofacil.presentation.interfaz_gradio import TITULO_ACTIVIDAD, InterfazCandidaturas
-from test_agente import ModeloGuionizado, ServicioBorradoresEspia
-from test_sesiones import crear_cv, crear_fabrica
+from dobles import ModeloGuionizado, ServicioBorradoresEspia, crear_cv
+from test_sesiones import crear_fabrica
 
 
 def ultima_pantalla(generador):
@@ -73,3 +73,33 @@ def test_un_fallo_inesperado_se_muestra_en_el_chat_en_vez_de_un_error_generico(t
     assert pantallas[0][0][0]["content"] == "kotlin"
     assert "PermissionError" in pantallas[-1][0][-1]["content"]
     assert "clave de OpenRouter no válida" in pantallas[-1][0][-1]["content"]
+
+
+def test_un_error_conocido_del_turno_se_explica_con_un_mensaje_claro(tmp_path: Path):
+    from empleofacil.domain.errores import ModeloSinRespuestaError
+
+    class ModeloLento(ModeloGuionizado):
+        def _generate(self, *args, **kwargs):
+            raise ModeloSinRespuestaError("lento")
+
+    interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, [], modelo=ModeloLento(responses=[])))
+    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+
+    historial, *_ = ultima_pantalla(interfaz.enviar("kotlin", [], sesion))
+
+    assert "no ha respondido a tiempo" in historial[-1]["content"]
+
+
+def test_al_cargar_el_cv_sin_gmail_avisa_de_que_solo_habra_cartas(tmp_path: Path):
+    interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, []))
+
+    sesion, estado, historial = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+
+    assert sesion is not None and historial == []
+    assert "1 fragmentos indexados" in estado and "Solo se prepararán cartas" in estado
+
+
+def test_sin_archivo_pide_subir_el_cv(tmp_path: Path):
+    sesion, estado, _ = InterfazCandidaturas(crear_fabrica(tmp_path, [])).cargar_cv(None)
+
+    assert sesion is None and "Sube tu CV" in estado

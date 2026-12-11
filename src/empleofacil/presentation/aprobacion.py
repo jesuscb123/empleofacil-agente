@@ -1,15 +1,38 @@
 """Decisión humana antes de la acción autónoma: el candidato aprueba o rechaza cada borrador."""
 
+from dataclasses import dataclass
 from typing import Callable
 
 RESPUESTAS_AFIRMATIVAS = {"s", "si", "sí", "y", "yes"}
+MOTIVO_RECHAZO_POR_DEFECTO = "El candidato no aprueba la carta."
+SEPARADOR = "-" * 60
 
 
-def describir_borrador(argumentos: dict) -> str:
+@dataclass(frozen=True)
+class DatosBorrador:
+    """Lo que el candidato necesita ver de una acción pendiente para decidir."""
+
+    identificador_oferta: str | None
+    asunto: str | None
+    cuerpo: str | None
+
+    @classmethod
+    def desde_accion(cls, accion: dict) -> "DatosBorrador":
+        """La acción llega del agente con los argumentos de la herramienta en "args"."""
+        argumentos = accion.get("args", {})
+        return cls(
+            identificador_oferta=argumentos.get("identificador_oferta"),
+            asunto=argumentos.get("asunto"),
+            cuerpo=argumentos.get("cuerpo"),
+        )
+
+
+def describir_borrador(borrador: DatosBorrador) -> str:
+    """Versión de texto plano para la terminal."""
     return (
-        f"\n📧 Borrador para la oferta {argumentos.get('identificador_oferta')}\n"
-        f"Asunto: {argumentos.get('asunto')}\n"
-        f"{'-' * 60}\n{argumentos.get('cuerpo')}\n{'-' * 60}"
+        f"\n📧 Borrador para la oferta {borrador.identificador_oferta}\n"
+        f"Asunto: {borrador.asunto}\n"
+        f"{SEPARADOR}\n{borrador.cuerpo}\n{SEPARADOR}"
     )
 
 
@@ -18,7 +41,11 @@ def decision_aprobar() -> dict:
 
 
 def decision_rechazar(motivo: str) -> dict:
-    return {"type": "reject", "message": motivo.strip() or "El candidato no aprueba la carta."}
+    return {"type": "reject", "message": motivo.strip() or MOTIVO_RECHAZO_POR_DEFECTO}
+
+
+def es_respuesta_afirmativa(respuesta: str) -> bool:
+    return respuesta.strip().lower() in RESPUESTAS_AFIRMATIVAS
 
 
 def decidir_acciones(
@@ -28,12 +55,11 @@ def decidir_acciones(
 
     `preguntar` y `mostrar` se inyectan para poder probarlo sin teclado.
     """
-    decisiones = []
-    for accion in acciones:
-        mostrar(describir_borrador(accion["args"]))
-        respuesta = preguntar("¿Creo este borrador en Gmail? (s/n): ").strip().lower()
-        if respuesta in RESPUESTAS_AFIRMATIVAS:
-            decisiones.append(decision_aprobar())
-        else:
-            decisiones.append(decision_rechazar(preguntar("¿Qué quieres cambiar de la carta? ")))
-    return decisiones
+    return [decidir_accion(accion, preguntar, mostrar) for accion in acciones]
+
+
+def decidir_accion(accion: dict, preguntar: Callable[[str], str], mostrar: Callable[[str], None]) -> dict:
+    mostrar(describir_borrador(DatosBorrador.desde_accion(accion)))
+    if es_respuesta_afirmativa(preguntar("¿Creo este borrador en Gmail? (s/n): ")):
+        return decision_aprobar()
+    return decision_rechazar(preguntar("¿Qué quieres cambiar de la carta? "))

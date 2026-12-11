@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from enum import Enum
 
-
 # Lo usan las fuentes que no publican el nombre de la empresa (p. ej. Adzuna).
 EMPRESA_NO_INDICADA = "Empresa no indicada"
 
@@ -17,6 +16,8 @@ class TipoConocimiento(str, Enum):
 
 @dataclass(frozen=True)
 class OfertaEmpleo:
+    """Oferta de trabajo tal y como la muestra el agente al candidato."""
+
     identificador: str
     titulo: str
     empresa: str
@@ -37,6 +38,8 @@ class ContactoEmpresa:
 
 @dataclass(frozen=True)
 class Documento:
+    """Archivo ya leído (CV, guía de cartas...) antes de partirlo en fragmentos."""
+
     texto: str
     fuente: str
     tipo: TipoConocimiento
@@ -53,6 +56,8 @@ class FragmentoConocimiento:
 
 @dataclass(frozen=True)
 class CartaPresentacion:
+    """Carta adaptada a una oferta concreta, lista para ir en el borrador de correo."""
+
     oferta: OfertaEmpleo
     asunto: str
     cuerpo: str
@@ -60,5 +65,7 @@ class CartaPresentacion:
 
 @dataclass(frozen=True)
 class BorradorCreado:
+    """Resultado de guardar la candidatura como borrador en el correo del candidato."""
+
     identificador: str
     destinatario: str | None  # None: el candidato lo completará en Gmail.

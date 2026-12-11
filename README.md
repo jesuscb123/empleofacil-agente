@@ -19,16 +19,37 @@ Diseño completo: documento de diseño v1.0 del proyecto.
 
 ## Estructura
 
+El código está dividido en capas. Cada capa solo habla con la de debajo **a través de interfaces**
+(los "puertos"), nunca con una implementación concreta. Por ejemplo, el agente sabe que existe
+"un repositorio de ofertas", pero no sabe si detrás está Adzuna o el catálogo de ejemplo.
+
 ```
 src/empleofacil/
-  domain/          Entidades y puertos (interfaces). Sin dependencias externas.
-  application/     Casos de uso y agente (DeepAgents). Solo conoce los puertos.
-  infrastructure/  Implementaciones: OpenRouter, Adzuna, Gmail, vector store, Langfuse.
-  presentation/    Interfaz Gradio.
-  config.py        Configuración desde variables de entorno.
-scripts/           Utilidades (p. ej. probar la conexión con OpenRouter).
-tests/             Tests unitarios.
+  domain/          Lo que es el negocio, sin librerías externas.
+    modelos.py       Ofertas, cartas, contactos, fragmentos del CV...
+    puertos.py       Interfaces: RepositorioOfertas, ServicioBorradores, MedidorGasto...
+    errores.py       Errores propios (fuente de ofertas caída, presupuesto agotado...).
+  application/     Casos de uso. Solo conoce los puertos del dominio.
+    agente/          Agente DeepAgents: herramientas, formato de textos e instrucciones.
+    conversacion.py  Convierte lo que hace el agente en eventos sencillos para la interfaz.
+    sesion.py        Qué es una sesión de candidato y quién la crea (interfaz ProveedorSesiones).
+    puertos.py       Interfaces ligadas al agente: AgenteConversacional y Trazador.
+  infrastructure/  Implementaciones reales: OpenRouter, Adzuna, Hunter, Gmail, Chroma, Langfuse.
+  presentation/    Interfaz Gradio y chat de terminal. Solo muestran y recogen datos.
+  arranque.py      Raíz de composición: único sitio donde se eligen las implementaciones.
+  sesiones.py      Raíz de composición del Space: una sesión aislada por visitante.
+  config.py        Configuración desde variables de entorno (se valida al arrancar).
+scripts/           Utilidades: indexar el CV, buscar ofertas, chat de terminal...
+tests/             Tests unitarios. tests/dobles.py tiene los sustitutos de las piezas externas.
 ```
+
+Reglas que sigue el código:
+
+- **Inyección de dependencias**: cada clase recibe por el constructor lo que necesita; nadie crea
+  sus propias dependencias. Por eso los tests pueden pasar sustitutos sin red ni claves.
+- **Errores con nombre**: los fallos técnicos (p. ej. que OpenRouter tarde demasiado) se traducen
+  a errores del dominio (`ModeloSinRespuestaError`) antes de llegar a la interfaz.
+- **Validación en los bordes**: la configuración se comprueba al arrancar, no a mitad de una conversación.
 
 ## Puesta en marcha
 
@@ -37,7 +58,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # y rellena tus claves
 python scripts/probar_openrouter.py
-pytest
+pytest            # tests unitarios: no necesitan red ni claves
 ```
 
 ## Base de conocimiento (RAG)
