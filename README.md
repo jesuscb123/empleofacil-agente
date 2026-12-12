@@ -32,13 +32,42 @@ tests/             Tests unitarios.
 
 ## Puesta en marcha
 
+Después de copiar `.env.example` a `.env`, abre `.env` y rellena tus claves.
+
+**Linux / macOS (bash):**
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # y rellena tus claves
+cp .env.example .env
 python scripts/probar_openrouter.py
 pytest
 ```
+
+**Windows (cmd):**
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+python scripts\probar_openrouter.py
+pytest
+```
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+python scripts\probar_openrouter.py
+pytest
+```
+
+Si PowerShell no deja activar el entorno porque la ejecución de scripts está deshabilitada, ejecuta una vez
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 ## Base de conocimiento (RAG)
 
