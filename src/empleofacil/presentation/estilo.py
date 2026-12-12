@@ -57,8 +57,24 @@ footer { display: none !important; }
 
 /* --- Chat ------------------------------------------------------------------------ */
 .chat { border-radius: 16px !important; }
-.chat table { font-size: 0.88rem; }
-.chat th, .chat td { word-break: normal !important; overflow-wrap: normal !important; }
+/* Las tablas de ofertas se ajustan al ancho del chat en vez de necesitar barra horizontal. */
+.chat .message, .chat .bot, .chat .message-content { max-width: 100% !important; }
+.chat table {
+  width: 100% !important;
+  table-layout: auto !important;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+.chat .table-wrap, .chat .md { overflow-x: visible !important; }
+.chat th, .chat td {
+  padding: 6px 8px !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  vertical-align: top;
+}
+/* Los correos y enlaces largos se pueden partir por cualquier letra; las palabras normales no. */
+.chat td a, .chat td code { overflow-wrap: anywhere !important; word-break: break-all !important; }
 .caja-mensaje textarea { border-radius: 12px !important; font-size: 1rem !important; }
 .boton-enviar { border-radius: 12px !important; min-height: 44px; }
 
