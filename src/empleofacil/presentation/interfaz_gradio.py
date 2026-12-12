@@ -36,13 +36,36 @@ registro_eventos = logging.getLogger(__name__)
 
 TITULO_PAGINA = "EmpleoFácil · Asistente de candidaturas"
 TITULO_ACTIVIDAD = "🔧 Actividad del agente"
-PRESENTACION = """\
-# EmpleoFácil · Asistente de candidaturas
-Sube tu CV, dime qué trabajo buscas y el asistente:
-1. busca ofertas y las puntúa según tu CV,
-2. redacta una carta adaptada a la oferta que elijas,
-3. **te la enseña para que la apruebes** y deja un **borrador en Gmail** con tu CV adjunto. Nunca envía nada.
+CABECERA_HTML = """
+<div class="cabecera">
+  <span class="etiqueta">EMPLEOFÁCIL · ASISTENTE CON IA</span>
+  <h1>Tu próxima candidatura, lista en minutos</h1>
+  <p>Sube tu CV, dime qué trabajo buscas y yo me encargo del resto. Tú solo revisas y envías.</p>
+  <div class="pasos">
+    <span class="paso">🔎 Busco ofertas y las puntúo según tu CV</span>
+    <span class="paso">✍️ Redacto una carta adaptada a la oferta</span>
+    <span class="paso">✅ Te la enseño para que la apruebes</span>
+    <span class="paso">📧 Dejo el borrador en Gmail con tu CV</span>
+  </div>
+</div>
 """
+COMO_FUNCIONA = """\
+### 💡 Cómo funciona
+1. **Sube tu CV** en PDF. Solo se usa durante esta sesión.
+2. **Cuéntame qué buscas**: puesto, tecnología y, si quieres, ciudad.
+3. **Elige una oferta** de la tabla que te propongo.
+4. **Revisa la carta** y apruébala o pide cambios.
+"""
+NOTA_PRIVACIDAD = "🔒 Nunca se envía nada: el borrador queda en tu Gmail para que lo revises tú."
+BIENVENIDA_CHAT = """\
+### 👋 ¡Hola! Soy tu asistente de candidaturas
+Sube tu CV a la izquierda y dime qué trabajo buscas.
+"""
+EJEMPLOS_MENSAJE = [
+    "Busco trabajo de backend junior con Python en remoto",
+    "Ofertas de desarrollador Android en Málaga",
+    "Quiero empezar como analista de datos en Sevilla",
+]
 TEXTO_SUBE_CV = "Sube tu CV en PDF para empezar."
 TEXTO_PRIMERO_CV = "Primero sube tu CV en PDF."
 TEXTO_REVISA_CARTA = "He preparado la carta. Revísala abajo y dime si creo el borrador en Gmail."
@@ -141,6 +164,17 @@ def aplicar_evento(evento: EventoConversacion, pantalla: Pantalla) -> None:
 
 
 @dataclass(frozen=True)
+class PanelAprobacion:
+    """Tarjeta con la carta y los botones para aprobarla o pedir cambios."""
+
+    grupo: gr.Column
+    borrador: gr.Markdown
+    motivo: gr.Textbox
+    boton_aprobar: gr.Button
+    boton_rechazar: gr.Button
+
+
+@dataclass(frozen=True)
 class ComponentesPagina:
     """Piezas de la página que hay que conectar con los manejadores."""
 
@@ -150,15 +184,12 @@ class ComponentesPagina:
     conversacion: gr.Chatbot
     entrada: gr.Textbox
     boton_enviar: gr.Button
-    panel_aprobacion: gr.Group
-    borrador: gr.Markdown
-    motivo: gr.Textbox
-    boton_aprobar: gr.Button
-    boton_rechazar: gr.Button
+    panel: PanelAprobacion
     pie: gr.Markdown
 
     def salidas_turno(self) -> list:
-        return [self.conversacion, self.panel_aprobacion, self.borrador, self.pie]
+        """Mismo orden que Pantalla.como_salidas()."""
+        return [self.conversacion, self.panel.grupo, self.panel.borrador, self.pie]
 
 
 class InterfazCandidaturas:
@@ -259,25 +290,15 @@ class InterfazCandidaturas:
     @staticmethod
     def _crear_componentes() -> ComponentesPagina:
         sesion = gr.State(None)
-        gr.Markdown(PRESENTACION)
-        with gr.Row():
-            archivo_cv = gr.File(label="Tu CV (PDF)", file_types=[".pdf"], type="filepath", scale=2)
-            estado_cv = gr.Markdown(TEXTO_SUBE_CV)
-        conversacion = gr.Chatbot(label="Asistente", height=520)
-        with gr.Row():
-            entrada = gr.Textbox(
-                placeholder="Ej.: busco trabajo de backend junior con Python en remoto",
-                scale=5,
-                show_label=False,
-            )
-            boton_enviar = gr.Button("Enviar", variant="primary", scale=1)
-        with gr.Group(visible=False) as panel_aprobacion:
-            borrador = gr.Markdown()
-            motivo = gr.Textbox(label="¿Qué cambiarías? (solo si pides cambios)")
-            with gr.Row():
-                boton_aprobar = gr.Button("✅ Crear borrador en Gmail", variant="primary")
-                boton_rechazar = gr.Button("✏️ Pedir cambios")
-        pie = gr.Markdown()
+        gr.HTML(CABECERA_HTML)
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=1, min_width=300):
+                archivo_cv, estado_cv = InterfazCandidaturas._crear_columna_lateral()
+            with gr.Column(scale=3):
+                conversacion = InterfazCandidaturas._crear_chat()
+                panel = InterfazCandidaturas._crear_panel_aprobacion()
+                entrada, boton_enviar = InterfazCandidaturas._crear_caja_mensaje()
+                pie = gr.Markdown(elem_classes="pie")
         return ComponentesPagina(
             sesion=sesion,
             archivo_cv=archivo_cv,
@@ -285,13 +306,61 @@ class InterfazCandidaturas:
             conversacion=conversacion,
             entrada=entrada,
             boton_enviar=boton_enviar,
-            panel_aprobacion=panel_aprobacion,
-            borrador=borrador,
-            motivo=motivo,
-            boton_aprobar=boton_aprobar,
-            boton_rechazar=boton_rechazar,
+            panel=panel,
             pie=pie,
         )
+
+    @staticmethod
+    def _crear_columna_lateral() -> tuple[gr.File, gr.Markdown]:
+        with gr.Column(elem_classes="tarjeta"):
+            gr.Markdown("### 📄 Tu CV")
+            archivo_cv = gr.File(label="Arrastra aquí tu CV (PDF)", file_types=[".pdf"], type="filepath")
+            estado_cv = gr.Markdown(TEXTO_SUBE_CV, elem_classes="estado-cv")
+        with gr.Column(elem_classes="tarjeta"):
+            gr.Markdown(COMO_FUNCIONA)
+            gr.Markdown(NOTA_PRIVACIDAD, elem_classes="nota-privacidad")
+        return archivo_cv, estado_cv
+
+    @staticmethod
+    def _crear_chat() -> gr.Chatbot:
+        return gr.Chatbot(
+            label="Asistente",
+            show_label=False,
+            height=560,
+            placeholder=BIENVENIDA_CHAT,
+            elem_classes="chat",
+        )
+
+    @staticmethod
+    def _crear_caja_mensaje() -> tuple[gr.Textbox, gr.Button]:
+        with gr.Row(equal_height=True):
+            entrada = gr.Textbox(
+                placeholder="Escribe qué trabajo buscas…",
+                scale=5,
+                show_label=False,
+                container=False,
+                elem_classes="caja-mensaje",
+            )
+            boton_enviar = gr.Button("Enviar ➤", variant="primary", scale=1, elem_classes="boton-enviar")
+        gr.Examples(examples=EJEMPLOS_MENSAJE, inputs=[entrada], label="Prueba con…")
+        return entrada, boton_enviar
+
+    @staticmethod
+    def _crear_panel_aprobacion() -> PanelAprobacion:
+        """Tarjeta que aparece cuando la carta está lista para que el candidato decida."""
+        with gr.Column(visible=False, elem_classes="panel-aprobacion") as grupo:
+            gr.Markdown(
+                "### ✉️ Revisa tu carta antes de crear el borrador", elem_classes="titulo-panel"
+            )
+            borrador = gr.Markdown(elem_classes="borrador-carta")
+            motivo = gr.Textbox(
+                label="¿Qué cambiarías?",
+                placeholder="Solo si pides cambios. Ej.: menciona mi proyecto de fin de grado",
+            )
+            with gr.Row():
+                boton_aprobar = gr.Button("✅ Crear borrador en Gmail", variant="primary")
+                boton_rechazar = gr.Button("✏️ Pedir cambios", variant="secondary")
+        return PanelAprobacion(grupo, borrador, motivo, boton_aprobar, boton_rechazar)
 
     def _conectar_eventos(self, componentes: ComponentesPagina) -> None:
         salidas = componentes.salidas_turno()
@@ -304,10 +373,11 @@ class InterfazCandidaturas:
             disparador(
                 self.enviar, [componentes.entrada, componentes.conversacion, componentes.sesion], salidas
             ).then(vaciar_texto, None, componentes.entrada)
-        componentes.boton_aprobar.click(self.aprobar, [componentes.conversacion, componentes.sesion], salidas)
-        componentes.boton_rechazar.click(
-            self.rechazar, [componentes.motivo, componentes.conversacion, componentes.sesion], salidas
-        ).then(vaciar_texto, None, componentes.motivo)
+        panel = componentes.panel
+        panel.boton_aprobar.click(self.aprobar, [componentes.conversacion, componentes.sesion], salidas)
+        panel.boton_rechazar.click(
+            self.rechazar, [panel.motivo, componentes.conversacion, componentes.sesion], salidas
+        ).then(vaciar_texto, None, panel.motivo)
 
 
 def vaciar_texto() -> str:

@@ -70,5 +70,149 @@
     "descripcion": "Creación y mantenimiento de webs y tiendas online con WordPress y WooCommerce para pequeños comercios. HTML, CSS y algo de PHP.",
     "url": "https://empleofacil.example/ofertas/ef-008",
     "correo_contacto": null
+  },
+  {
+    "identificador": "ef-009",
+    "titulo": "Desarrollador/a Frontend Junior (React)",
+    "empresa": "Pixel Andaluz",
+    "ubicacion": "Granada (híbrido)",
+    "descripcion": "Maquetación y desarrollo de interfaces con React, TypeScript y CSS moderno (Tailwind). Trabajo junto a diseño UX con Figma. Se valoran proyectos personales publicados en GitHub.",
+    "url": "https://empleofacil.example/ofertas/ef-009",
+    "correo_contacto": "talento@pixelandaluz.example"
+  },
+  {
+    "identificador": "ef-010",
+    "titulo": "Programador/a Java Junior",
+    "empresa": "Logística Atlántica",
+    "ubicacion": "Huelva",
+    "descripcion": "Mantenimiento y evolución de aplicaciones de gestión de almacenes con Java 21 y Spring Boot. Bases de datos Oracle y PostgreSQL. Contrato indefinido tras periodo de prueba.",
+    "url": "https://empleofacil.example/ofertas/ef-010",
+    "correo_contacto": "rrhh@logisticaatlantica.example"
+  },
+  {
+    "identificador": "ef-011",
+    "titulo": "Desarrollador/a iOS Junior (Swift)",
+    "empresa": "Movilia Apps",
+    "ubicacion": "Valencia (híbrido)",
+    "descripcion": "Desarrollo de apps nativas para iPhone con Swift y SwiftUI. Publicación en App Store, consumo de APIs REST y pruebas unitarias con XCTest.",
+    "url": "https://empleofacil.example/ofertas/ef-011",
+    "correo_contacto": "jobs@movilia.example"
+  },
+  {
+    "identificador": "ef-012",
+    "titulo": "Desarrollador/a Flutter en prácticas",
+    "empresa": "Ruta Verde Movilidad",
+    "ubicacion": "Córdoba",
+    "descripcion": "Prácticas remuneradas de 6 meses desarrollando una app multiplataforma con Flutter y Dart conectada a Firebase. Posibilidad de incorporación posterior.",
+    "url": "https://empleofacil.example/ofertas/ef-012",
+    "correo_contacto": "empleo@rutaverde.example"
+  },
+  {
+    "identificador": "ef-013",
+    "titulo": "Científico/a de Datos Junior",
+    "empresa": "Salud Analytics",
+    "ubicacion": "Madrid",
+    "descripcion": "Modelos de machine learning con Python, scikit-learn y pandas sobre datos sanitarios anonimizados. Visualización con Plotly. Se valora máster en IA o Big Data.",
+    "url": "https://empleofacil.example/ofertas/ef-013",
+    "correo_contacto": "seleccion@saludanalytics.example"
+  },
+  {
+    "identificador": "ef-014",
+    "titulo": "Ingeniero/a de Machine Learning (MLOps)",
+    "empresa": "Nube Cognitiva",
+    "ubicacion": "Remoto (España)",
+    "descripcion": "Puesta en producción de modelos con Docker, MLflow y despliegues en AWS. Automatización de pipelines con GitHub Actions. Perfil junior con ganas de aprender.",
+    "url": "https://empleofacil.example/ofertas/ef-014",
+    "correo_contacto": "careers@nubecognitiva.example"
+  },
+  {
+    "identificador": "ef-015",
+    "titulo": "Desarrollador/a de Chatbots con IA generativa",
+    "empresa": "Atiende Bot",
+    "ubicacion": "Sevilla (híbrido)",
+    "descripcion": "Desarrollo de asistentes conversacionales con modelos de lenguaje, LangChain y RAG sobre documentación de clientes. Python y APIs de OpenAI o Anthropic.",
+    "url": "https://empleofacil.example/ofertas/ef-015",
+    "correo_contacto": "talento@atiendebot.example"
+  },
+  {
+    "identificador": "ef-016",
+    "titulo": "Técnico/a de Ciberseguridad Junior",
+    "empresa": "Escudo Digital",
+    "ubicacion": "Málaga",
+    "descripcion": "Monitorización de alertas en un SOC, análisis de vulnerabilidades y bastionado de sistemas Linux y Windows. Se valoran certificaciones como CompTIA Security+.",
+    "url": "https://empleofacil.example/ofertas/ef-016",
+    "correo_contacto": "rrhh@escudodigital.example"
+  },
+  {
+    "identificador": "ef-017",
+    "titulo": "Administrador/a de Sistemas Linux",
+    "empresa": "Hosting del Estrecho",
+    "ubicacion": "Algeciras",
+    "descripcion": "Administración de servidores Linux, copias de seguridad, scripting en Bash y monitorización con Zabbix. Guardias rotativas compensadas.",
+    "url": "https://empleofacil.example/ofertas/ef-017",
+    "correo_contacto": null
+  },
+  {
+    "identificador": "ef-018",
+    "titulo": "DevOps Junior",
+    "empresa": "Cloud Bética",
+    "ubicacion": "Sevilla",
+    "descripcion": "Automatización de infraestructura con Terraform y Ansible, contenedores con Docker y Kubernetes, y CI/CD con GitLab. Formación en certificaciones cloud a cargo de la empresa.",
+    "url": "https://empleofacil.example/ofertas/ef-018",
+    "correo_contacto": "empleo@cloudbetica.example"
+  },
+  {
+    "identificador": "ef-019",
+    "titulo": "Desarrollador/a .NET Junior",
+    "empresa": "Gestiona ERP",
+    "ubicacion": "Zaragoza (híbrido)",
+    "descripcion": "Desarrollo de módulos de un ERP con C#, .NET 8 y SQL Server. Trato directo con clientes para recoger requisitos. Primer empleo bienvenido.",
+    "url": "https://empleofacil.example/ofertas/ef-019",
+    "correo_contacto": "seleccion@gestionaerp.example"
+  },
+  {
+    "identificador": "ef-020",
+    "titulo": "Desarrollador/a PHP (Laravel)",
+    "empresa": "Tienda Fácil",
+    "ubicacion": "Remoto",
+    "descripcion": "Desarrollo de un e-commerce con Laravel, MySQL y Vue.js. Integración con pasarelas de pago y APIs de envíos.",
+    "url": "https://empleofacil.example/ofertas/ef-020",
+    "correo_contacto": "jobs@tiendafacil.example"
+  },
+  {
+    "identificador": "ef-021",
+    "titulo": "Analista de Business Intelligence",
+    "empresa": "Retail Insights",
+    "ubicacion": "Bilbao",
+    "descripcion": "Creación de cuadros de mando con Power BI y Tableau, consultas SQL avanzadas y modelado de datos. Inglés B2 para reuniones con clientes internacionales.",
+    "url": "https://empleofacil.example/ofertas/ef-021",
+    "correo_contacto": "rrhh@retailinsights.example"
+  },
+  {
+    "identificador": "ef-022",
+    "titulo": "Tester QA Junior",
+    "empresa": "Calidad Software",
+    "ubicacion": "Jaén",
+    "descripcion": "Diseño y ejecución de pruebas manuales y automatizadas con Selenium y Cypress. Gestión de incidencias en Jira. Se valora ISTQB Foundation.",
+    "url": "https://empleofacil.example/ofertas/ef-022",
+    "correo_contacto": "empleo@calidadsoftware.example"
+  },
+  {
+    "identificador": "ef-023",
+    "titulo": "Desarrollador/a de Videojuegos (Unity)",
+    "empresa": "Estudio Faro",
+    "ubicacion": "Cádiz",
+    "descripcion": "Programación de mecánicas de juego en C# con Unity para móviles y PC. Trabajo en equipo con artistas y diseñadores. Portfolio de juegos propios muy valorado.",
+    "url": "https://empleofacil.example/ofertas/ef-023",
+    "correo_contacto": "careers@estudiofaro.example"
+  },
+  {
+    "identificador": "ef-024",
+    "titulo": "Técnico/a de Redes y Comunicaciones",
+    "empresa": "Conecta Sur Telecom",
+    "ubicacion": "Almería",
+    "descripcion": "Instalación y configuración de redes LAN y WiFi, routers y switches Cisco. Atención a incidencias de clientes empresariales. Carné de conducir necesario.",
+    "url": "https://empleofacil.example/ofertas/ef-024",
+    "correo_contacto": null
   }
 ]

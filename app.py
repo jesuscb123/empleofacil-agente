@@ -31,6 +31,7 @@ from empleofacil.config import (
     cargar_limites_gasto,
     cargar_token_gmail,
 )
+from empleofacil.presentation.estilo import opciones_de_aspecto
 from empleofacil.presentation.interfaz_gradio import InterfazCandidaturas
 from empleofacil.sesiones import LimitesSesion
 
@@ -81,4 +82,5 @@ if __name__ == "__main__":
         auth_message=MENSAJE_ACCESO,
         # Sin el servidor Node de renderizado: evita procesos hijo que chocan con las trazas de Langfuse.
         ssr_mode=False,
+        **opciones_de_aspecto(),
     )
