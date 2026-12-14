@@ -11,3 +11,7 @@ __pycache__/
 data/privado/*
 data/indice/
 !data/privado/.gitkeep
+
+# Gradio
+.gradio/
+flagged/

@@ -42,5 +42,5 @@ def test_trocea_respetando_el_tamano_y_conservando_metadatos():
     fragmentos = TroceadorTexto(tamano_fragmento=200, solapamiento=20).trocear(documento)
 
     assert len(fragmentos) > 1
-    assert all(len(f.texto) <= 200 for f in fragmentos)
-    assert all((f.fuente, f.tipo) == ("cv.pdf", TipoConocimiento.CANDIDATO) for f in fragmentos)
+    assert all(len(fragmento.texto) <= 200 for fragmento in fragmentos)
+    assert all((fragmento.fuente, fragmento.tipo) == ("cv.pdf", TipoConocimiento.CANDIDATO) for fragmento in fragmentos)

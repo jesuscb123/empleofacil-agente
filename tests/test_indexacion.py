@@ -12,8 +12,8 @@ class CargadorFalso:
 class TroceadorEnDos:
     def trocear(self, documento: Documento) -> list[FragmentoConocimiento]:
         return [
-            FragmentoConocimiento(texto=f"{documento.texto} #{n}", fuente=documento.fuente, tipo=documento.tipo)
-            for n in (1, 2)
+            FragmentoConocimiento(texto=f"{documento.texto} #{numero}", fuente=documento.fuente, tipo=documento.tipo)
+            for numero in (1, 2)
         ]
 
 
@@ -33,8 +33,8 @@ def test_indexa_todos_los_fragmentos_de_todos_los_documentos():
 
     assert (resultado.documentos, resultado.fragmentos) == (2, 4)
     assert len(indexador.llamadas) == 1
-    assert {f.fuente for f in indexador.llamadas[0]} == {"cv.pdf", "proyectos.md"}
-    assert all(f.tipo is TipoConocimiento.CANDIDATO for f in indexador.llamadas[0])
+    assert {fragmento.fuente for fragmento in indexador.llamadas[0]} == {"cv.pdf", "proyectos.md"}
+    assert all(fragmento.tipo is TipoConocimiento.CANDIDATO for fragmento in indexador.llamadas[0])
 
 
 def test_no_llama_al_indexador_si_no_hay_documentos():

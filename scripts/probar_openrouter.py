@@ -11,7 +11,10 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from empleofacil.config import ConfiguracionIncompletaError, cargar_configuracion_openrouter
+from empleofacil.config import (
+    ConfiguracionIncompletaError,
+    cargar_configuracion_openrouter,
+)
 from empleofacil.infrastructure.llm.openrouter import (
     ClaveOpenRouterInvalidaError,
     consultar_estado_clave,
