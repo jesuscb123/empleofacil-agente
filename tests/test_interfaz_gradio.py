@@ -26,9 +26,9 @@ def test_muestra_la_actividad_y_la_respuesta(tmp_path: Path):
         AIMessage(content="He encontrado 1 oferta."),
     ]
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, respuestas))
-    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+    sesion, _, _ = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
-    historial, panel, _, pie = ultima_pantalla(interfaz.enviar("python", [], sesion))
+    historial, panel, *_, pie = ultima_pantalla(interfaz.enviar("python", [], sesion))
 
     actividad = historial[1]
     assert actividad["metadata"] == {"title": TITULO_ACTIVIDAD, "status": "done"}
@@ -43,18 +43,19 @@ def test_el_panel_de_aprobacion_aparece_y_al_aprobar_se_crea_el_borrador(tmp_pat
         AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
         AIMessage(content="", tool_calls=[{
             "name": "crear_borrador_gmail",
-            "args": {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
+            "args": {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
             "id": "2",
         }]),
         AIMessage(content="Borrador creado en Gmail."),
     ]
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, respuestas, servicio))
-    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+    sesion, _, _ = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
-    historial, panel, borrador, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
+    historial, panel, borrador, _, selector, pendiente, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
     assert panel["visible"] is True and "Estimado equipo" in borrador
+    assert selector["value"] == "cv-1" and pendiente.identificador_cv == "cv-1"
 
-    historial, panel, _, _ = ultima_pantalla(interfaz.aprobar(historial, sesion))
+    historial, panel, *_ = ultima_pantalla(interfaz.aprobar("cv-1", pendiente, historial, sesion))
     assert panel["visible"] is False
     assert historial[-1]["content"] == "Borrador creado en Gmail."
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
@@ -66,7 +67,7 @@ def test_un_fallo_inesperado_se_muestra_en_el_chat_en_vez_de_un_error_generico(t
             raise PermissionError("clave de OpenRouter no válida")
 
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, [], modelo=ModeloQueFalla(responses=[])))
-    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+    sesion, _, _ = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
     pantallas = list(interfaz.enviar("kotlin", [], sesion))
 
@@ -83,7 +84,7 @@ def test_un_error_conocido_del_turno_se_explica_con_un_mensaje_claro(tmp_path: P
             raise ModeloSinRespuestaError("lento")
 
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, [], modelo=ModeloLento(responses=[])))
-    sesion, _, _ = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+    sesion, _, _ = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
     historial, *_ = ultima_pantalla(interfaz.enviar("kotlin", [], sesion))
 
@@ -93,7 +94,7 @@ def test_un_error_conocido_del_turno_se_explica_con_un_mensaje_claro(tmp_path: P
 def test_al_cargar_el_cv_sin_gmail_avisa_de_que_solo_habra_cartas(tmp_path: Path):
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, []))
 
-    sesion, estado, historial = interfaz.cargar_cv(str(crear_cv(tmp_path)))
+    sesion, estado, historial = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
     assert sesion is not None and historial == []
     assert "1 fragmentos indexados" in estado and "Solo se prepararán cartas" in estado
@@ -103,3 +104,56 @@ def test_sin_archivo_pide_subir_el_cv(tmp_path: Path):
     sesion, estado, _ = InterfazCandidaturas(crear_fabrica(tmp_path, [])).cargar_cv(None)
 
     assert sesion is None and "Sube tu CV" in estado
+
+
+def guion_con_eleccion_de_cv() -> list[AIMessage]:
+    return [
+        AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
+        AIMessage(content="", tool_calls=[{"name": "elegir_cv", "args": {"identificador_oferta": "ef-001"}, "id": "2"}]),
+        AIMessage(content="", tool_calls=[{
+            "name": "crear_borrador_gmail",
+            "args": {"identificador_oferta": "ef-001", "identificador_cv": "cv-2", "asunto": "A", "cuerpo": "Carta"},
+            "id": "3",
+        }]),
+        AIMessage(content="Rehago la carta con tu otro CV."),
+    ]
+
+
+def cargar_dos_cv(interfaz: InterfazCandidaturas, tmp_path: Path):
+    rutas = [str(crear_cv(tmp_path, "backend.md")), str(crear_cv(tmp_path, "android.md"))]
+    sesion, _, _ = interfaz.cargar_cv(rutas)
+    return sesion
+
+
+def test_el_panel_explica_que_cv_se_eligio_y_por_que(tmp_path: Path):
+    interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, guion_con_eleccion_de_cv(), ServicioBorradoresEspia()))
+    sesion = cargar_dos_cv(interfaz, tmp_path)
+
+    _, _, _, explicacion, selector, _, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
+
+    assert "`cv-2` android.md" in explicacion and "Encaja mejor con la oferta." in explicacion
+    assert "| `cv-1` backend.md | 5/10 | Python |" in explicacion
+    assert selector["value"] == "cv-2" and selector["interactive"] is True
+    assert [valor for _, valor in selector["choices"]] == ["cv-1", "cv-2"]
+
+
+def test_si_el_candidato_cambia_de_cv_se_registra_y_se_pide_rehacer_la_carta(tmp_path: Path):
+    servicio = ServicioBorradoresEspia()
+    interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, guion_con_eleccion_de_cv(), servicio))
+    sesion = cargar_dos_cv(interfaz, tmp_path)
+    historial, *_, pendiente, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
+
+    historial, *_ = ultima_pantalla(interfaz.aprobar("cv-1", pendiente, historial, sesion))
+
+    assert servicio.borradores == []  # No se crea con un CV distinto al de la carta.
+    assert sesion.elecciones_curriculum.obtener("ef-001").curriculum.identificador == "cv-1"
+    assert "backend.md" in historial[-3]["content"]
+    assert historial[-1]["content"] == "Rehago la carta con tu otro CV."
+
+
+def test_mas_de_tres_cv_se_rechazan_con_un_aviso(tmp_path: Path):
+    rutas = [str(crear_cv(tmp_path, f"cv{numero}.md")) for numero in range(4)]
+
+    sesion, estado, _ = InterfazCandidaturas(crear_fabrica(tmp_path, [])).cargar_cv(rutas)
+
+    assert sesion is None and "como máximo 3" in estado

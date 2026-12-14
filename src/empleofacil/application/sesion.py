@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Protocol
 
 from empleofacil.application.conversacion import ConversacionCandidatura
+from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
 from empleofacil.application.indexacion import ResultadoIndexacion
 from empleofacil.application.puertos import Trazador
 from empleofacil.domain.puertos import MedidorGasto
@@ -18,12 +20,14 @@ from empleofacil.domain.puertos import MedidorGasto
 class SesionCandidato:
     conversacion: ConversacionCandidatura
     medidor_gasto: MedidorGasto  # Lo gastado solo en esta sesión.
-    indexacion: ResultadoIndexacion  # Cuánto se ha indexado del CV subido.
+    indexacion: ResultadoIndexacion  # Cuánto se ha indexado de los CV subidos.
     puede_crear_borradores: bool
+    curriculums: CurriculumsCandidato
+    elecciones_curriculum: RegistroEleccionesCurriculum  # CV elegido para cada oferta.
 
 
 class ProveedorSesiones(Protocol):
-    """Crea una sesión aislada por cada CV que se sube."""
+    """Crea una sesión aislada cada vez que el candidato sube sus CV."""
 
     @property
     def trazador(self) -> Trazador: ...
@@ -33,4 +37,6 @@ class ProveedorSesiones(Protocol):
         """Por qué no se pueden crear borradores, o None si sí se puede."""
         ...
 
-    def crear_sesion(self, ruta_cv: Path) -> SesionCandidato: ...
+    def crear_sesion(self, rutas_cv: list[Path]) -> SesionCandidato:
+        """Lanza CurriculumsNoValidosError si los archivos no cumplen las reglas (máximo 3...)."""
+        ...

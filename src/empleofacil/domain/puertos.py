@@ -50,8 +50,14 @@ class IndexadorFragmentos(Protocol):
 
 class RecuperadorConocimiento(Protocol):
     def recuperar(
-        self, consulta: str, limite: int = 5, tipo: TipoConocimiento | None = None
-    ) -> list[FragmentoConocimiento]: ...
+        self,
+        consulta: str,
+        limite: int = 5,
+        tipo: TipoConocimiento | None = None,
+        fuente: str | None = None,
+    ) -> list[FragmentoConocimiento]:
+        """`fuente` limita la búsqueda a un documento concreto (p. ej. uno de los CV)."""
+        ...
 
 
 class GeneradorEmbeddings(Protocol):

@@ -5,7 +5,6 @@ uno redacta la carta y otro comprueba que no se inventa nada del candidato.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from deepagents import (
     GeneralPurposeSubagentProfile,
@@ -23,6 +22,7 @@ from empleofacil.application.agente.herramienta_borrador import (
     NOMBRE_HERRAMIENTA_BORRADOR,
     HerramientaBorrador,
 )
+from empleofacil.application.agente.herramienta_curriculum import HerramientaEleccionCurriculum
 from empleofacil.application.agente.herramientas import (
     BUSCAR_OFERTAS,
     CONSULTAR_GUIA_CARTAS,
@@ -37,7 +37,9 @@ from empleofacil.application.agente.instrucciones import (
 )
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
-from empleofacil.application.puertos import AgenteConversacional
+from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
+from empleofacil.application.puertos import AgenteConversacional, SelectorCurriculum
 from empleofacil.domain.puertos import (
     RecuperadorConocimiento,
     RepositorioOfertas,
@@ -93,13 +95,17 @@ def crear_subagente_verificador(herramientas: dict[str, BaseTool]) -> SubAgent:
 
 
 def seleccionar_herramientas_orquestador(
-    herramientas: dict[str, BaseTool], herramienta_borrador: HerramientaBorrador | None
+    herramientas: dict[str, BaseTool],
+    herramienta_borrador: HerramientaBorrador | None,
+    herramienta_eleccion_cv: HerramientaEleccionCurriculum | None = None,
 ) -> list[BaseTool]:
     seleccionadas = [
         herramientas[BUSCAR_OFERTAS],
         herramientas[OBTENER_OFERTA],
         herramientas[RECUPERAR_DATOS_CANDIDATO],
     ]
+    if herramienta_eleccion_cv:
+        seleccionadas.append(herramienta_eleccion_cv.como_herramienta_langchain())
     if herramienta_borrador:
         seleccionadas.append(herramienta_borrador.como_herramienta_langchain())
     return seleccionadas
@@ -110,13 +116,17 @@ def crear_agente_candidaturas(
     herramientas: HerramientasCandidaturas,
     memoria_conversacion: BaseCheckpointSaver,
     herramienta_borrador: HerramientaBorrador | None = None,
+    herramienta_eleccion_cv: HerramientaEleccionCurriculum | None = None,
 ) -> AgenteConversacional:
-    """Sin herramienta_borrador el agente prepara cartas pero no crea borradores (útil sin Gmail)."""
+    """Sin herramienta_borrador el agente prepara cartas pero no crea borradores (útil sin Gmail).
+
+    Sin herramienta_eleccion_cv (no hay CV cargados) el agente busca en todo lo indexado.
+    """
     aplicar_perfil_sin_archivos(modelo)
     disponibles = herramientas.como_herramientas_langchain()
     return create_deep_agent(
         model=modelo,
-        tools=seleccionar_herramientas_orquestador(disponibles, herramienta_borrador),
+        tools=seleccionar_herramientas_orquestador(disponibles, herramienta_borrador, herramienta_eleccion_cv),
         system_prompt=INSTRUCCIONES_ORQUESTADOR,
         subagents=[crear_subagente_redactor(disponibles), crear_subagente_verificador(disponibles)],
         checkpointer=memoria_conversacion,
@@ -129,6 +139,7 @@ def crear_agente_candidaturas(
 class AgenteMontado:
     agente: AgenteConversacional
     puede_crear_borradores: bool
+    elecciones_curriculum: RegistroEleccionesCurriculum  # Para mostrarlas y cambiarlas desde la interfaz.
 
 
 def montar_agente_candidato(
@@ -138,18 +149,32 @@ def montar_agente_candidato(
     contactos: ServicioContactoOfertas,
     memoria_conversacion: BaseCheckpointSaver,
     servicio_borradores: ServicioBorradores | None = None,
-    ruta_cv: Path | None = None,
+    curriculums: CurriculumsCandidato | None = None,
+    selector_curriculum: SelectorCurriculum | None = None,
 ) -> AgenteMontado:
     """Junta todas las piezas del agente de un candidato (lo usan el chat de terminal y el Space).
 
-    Solo se ofrece la herramienta de borradores si hay servicio de correo y un CV que adjuntar.
+    Solo se ofrece la herramienta de borradores si hay servicio de correo y algún CV que adjuntar,
+    y la de elegir CV si hay CV y un selector que decida.
     """
-    registro = RegistroOfertas()  # Compartido por las herramientas de búsqueda y de borrador.
-    herramientas = HerramientasCandidaturas(repositorio_ofertas, recuperador, registro, contactos)
-    herramienta_borrador = (
-        HerramientaBorrador(servicio_borradores, registro, contactos, ruta_cv)
-        if servicio_borradores and ruta_cv
+    registro = RegistroOfertas()  # Compartido por las herramientas de búsqueda, CV y borrador.
+    elecciones = RegistroEleccionesCurriculum()  # Compartido por la elección, la búsqueda y la interfaz.
+    herramientas = HerramientasCandidaturas(repositorio_ofertas, recuperador, registro, contactos, elecciones)
+    herramienta_eleccion_cv = (
+        HerramientaEleccionCurriculum(selector_curriculum, registro, elecciones, curriculums)
+        if selector_curriculum and curriculums
         else None
     )
-    agente = crear_agente_candidaturas(modelo, herramientas, memoria_conversacion, herramienta_borrador)
-    return AgenteMontado(agente=agente, puede_crear_borradores=herramienta_borrador is not None)
+    herramienta_borrador = (
+        HerramientaBorrador(servicio_borradores, registro, contactos, curriculums)
+        if servicio_borradores and curriculums
+        else None
+    )
+    agente = crear_agente_candidaturas(
+        modelo, herramientas, memoria_conversacion, herramienta_borrador, herramienta_eleccion_cv
+    )
+    return AgenteMontado(
+        agente=agente,
+        puede_crear_borradores=herramienta_borrador is not None,
+        elecciones_curriculum=elecciones,
+    )

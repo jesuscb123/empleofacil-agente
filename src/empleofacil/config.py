@@ -10,10 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, TypeVar
 
+from empleofacil.domain.modelos import MAXIMO_CURRICULUMS
+
 Numero = TypeVar("Numero", int, float)
 
 VALORES_VERDADEROS = {"true", "1", "si", "sí"}
 SEPARADOR_DATOS_PRIVADOS = ";"
+SEPARADOR_RUTAS_CV = ";"
 NOMBRE_TOKEN_GMAIL = "token_gmail.json"
 URL_LANGFUSE_POR_DEFECTO = "https://cloud.langfuse.com"
 
@@ -89,6 +92,13 @@ class ConfiguracionOpenRouter:
     segundos_espera_maximos: int = 90
     reintentos: int = 1
     max_tokens_respuesta: int = 4000
+    # Modelo que elige el CV para cada oferta; puede ser uno gratuito o más barato que el del agente.
+    modelo_selector_cv: str | None = None
+
+    @property
+    def modelo_eleccion_cv(self) -> str:
+        """Sin MODELO_SELECTOR_CV se usa el mismo modelo que el agente."""
+        return self.modelo_selector_cv or self.modelo
 
 
 def cargar_configuracion_openrouter(
@@ -102,6 +112,7 @@ def cargar_configuracion_openrouter(
         api_key=api_key,
         modelo=modelo,
         max_tokens_respuesta=leer_numero(entorno, "OPENROUTER_MAX_TOKENS", 4000, int),
+        modelo_selector_cv=leer_texto_opcional(entorno, "MODELO_SELECTOR_CV"),
     )
 
 
@@ -157,12 +168,6 @@ def cargar_clave_hunter(entorno: Mapping[str, str] = os.environ) -> str | None:
 # --- Gmail ------------------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class ConfiguracionGmail:
-    token_json: str
-    ruta_cv: Path
-
-
 def cargar_token_gmail(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> str | None:
     """Token de GMAIL_TOKEN_JSON (secreto del Space) o, si no está, de data/privado/token_gmail.json."""
     token_json = leer_texto(entorno, "GMAIL_TOKEN_JSON")
@@ -174,28 +179,20 @@ def cargar_token_gmail(carpeta_privada: Path, entorno: Mapping[str, str] = os.en
     return None
 
 
-def buscar_ruta_cv(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> Path | None:
-    """El CV es el indicado en CV_RUTA o, si no, el primer PDF de data/privado (por orden alfabético)."""
-    ruta_configurada = leer_texto(entorno, "CV_RUTA")
-    ruta_cv = Path(ruta_configurada) if ruta_configurada else _primer_pdf(carpeta_privada)
-    if ruta_cv is None or not ruta_cv.exists():
-        return None
-    return ruta_cv
+# --- CV del chat de terminal ------------------------------------------------------------------
 
 
-def _primer_pdf(carpeta: Path) -> Path | None:
-    return next(iter(sorted(carpeta.glob("*.pdf"))), None)
+def buscar_rutas_cv(carpeta_privada: Path, entorno: Mapping[str, str] = os.environ) -> list[Path]:
+    """Los CV indicados en CV_RUTA (separados por ";") o, si no, los PDF de data/privado.
 
-
-def cargar_configuracion_gmail(
-    carpeta_privada: Path, entorno: Mapping[str, str] = os.environ
-) -> ConfiguracionGmail | None:
-    """Gmail es opcional: devuelve None si falta el token o el CV que se adjuntará."""
-    token_json = cargar_token_gmail(carpeta_privada, entorno)
-    ruta_cv = buscar_ruta_cv(carpeta_privada, entorno)
-    if token_json is None or ruta_cv is None:
-        return None
-    return ConfiguracionGmail(token_json=token_json, ruta_cv=ruta_cv)
+    Se devuelven como mucho MAXIMO_CURRICULUMS, por orden alfabético, y solo los que existen.
+    """
+    rutas_configuradas = leer_lista(entorno, "CV_RUTA", SEPARADOR_RUTAS_CV)
+    if rutas_configuradas:
+        candidatas = [Path(ruta.strip()) for ruta in rutas_configuradas]
+    else:
+        candidatas = sorted(carpeta_privada.glob("*.pdf"))
+    return [ruta for ruta in candidatas if ruta.exists()][:MAXIMO_CURRICULUMS]
 
 
 # --- Space de Hugging Face ------------------------------------------------------------------

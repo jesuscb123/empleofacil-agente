@@ -12,6 +12,14 @@ def test_carga_configuracion_completa():
     assert configuracion.modelo == "proveedor/modelo"
 
 
+def test_sin_modelo_selector_de_cv_se_usa_el_del_agente():
+    entorno = {"OPENROUTER_API_KEY": "clave", "OPENROUTER_MODEL": "proveedor/modelo"}
+
+    assert cargar_configuracion_openrouter(entorno).modelo_eleccion_cv == "proveedor/modelo"
+    entorno["MODELO_SELECTOR_CV"] = "proveedor/gratis:free"
+    assert cargar_configuracion_openrouter(entorno).modelo_eleccion_cv == "proveedor/gratis:free"
+
+
 def test_falla_indicando_las_variables_que_faltan():
     with pytest.raises(ConfiguracionIncompletaError) as error:
         cargar_configuracion_openrouter({"OPENROUTER_API_KEY": "  "})
@@ -46,8 +54,7 @@ from pathlib import Path  # noqa: E402
 
 from empleofacil.config import (  # noqa: E402
     ConfiguracionSpace,
-    buscar_ruta_cv,
-    cargar_configuracion_gmail,
+    buscar_rutas_cv,
     cargar_configuracion_space,
     cargar_token_gmail,
     leer_booleano,
@@ -86,21 +93,21 @@ def test_sin_token_no_hay_token(tmp_path: Path):
     assert cargar_token_gmail(tmp_path, {}) is None
 
 
-def test_el_cv_es_el_primer_pdf_de_la_carpeta_privada(tmp_path: Path):
-    (tmp_path / "b.pdf").write_bytes(b"%PDF")
-    (tmp_path / "a.pdf").write_bytes(b"%PDF")
+def test_los_cv_son_los_pdf_de_la_carpeta_privada_hasta_tres(tmp_path: Path):
+    for nombre in ("d.pdf", "b.pdf", "a.pdf", "c.pdf"):
+        (tmp_path / nombre).write_bytes(b"%PDF")
 
-    assert buscar_ruta_cv(tmp_path, {}) == tmp_path / "a.pdf"
+    assert buscar_rutas_cv(tmp_path, {}) == [tmp_path / "a.pdf", tmp_path / "b.pdf", tmp_path / "c.pdf"]
+
+
+def test_cv_ruta_admite_varios_separados_por_punto_y_coma(tmp_path: Path):
+    (tmp_path / "x.pdf").write_bytes(b"%PDF")
+    (tmp_path / "y.pdf").write_bytes(b"%PDF")
+
+    entorno = {"CV_RUTA": f"{tmp_path / 'y.pdf'}; {tmp_path / 'x.pdf'}"}
+
+    assert buscar_rutas_cv(tmp_path, entorno) == [tmp_path / "y.pdf", tmp_path / "x.pdf"]
 
 
 def test_cv_ruta_que_no_existe_se_ignora(tmp_path: Path):
-    assert buscar_ruta_cv(tmp_path, {"CV_RUTA": str(tmp_path / "no-existe.pdf")}) is None
-
-
-def test_gmail_solo_se_configura_con_token_y_cv(tmp_path: Path):
-    entorno = {"GMAIL_TOKEN_JSON": "{}"}
-    assert cargar_configuracion_gmail(tmp_path, entorno) is None
-
-    (tmp_path / "cv.pdf").write_bytes(b"%PDF")
-    configuracion = cargar_configuracion_gmail(tmp_path, entorno)
-    assert configuracion.token_json == "{}" and configuracion.ruta_cv.name == "cv.pdf"
+    assert buscar_rutas_cv(tmp_path, {"CV_RUTA": str(tmp_path / "no-existe.pdf")}) == []

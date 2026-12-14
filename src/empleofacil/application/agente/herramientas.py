@@ -14,6 +14,7 @@ from empleofacil.application.agente.formato import (
 )
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
+from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
 from empleofacil.domain.modelos import OfertaEmpleo, TipoConocimiento
 from empleofacil.domain.puertos import RecuperadorConocimiento, RepositorioOfertas
 
@@ -33,8 +34,9 @@ DESCRIPCIONES_HERRAMIENTAS = {
     ),
     OBTENER_OFERTA: "Devuelve la descripción completa de una oferta ya encontrada, por su identificador.",
     RECUPERAR_DATOS_CANDIDATO: (
-        "Busca en el CV y los proyectos del candidato la información relacionada con la "
-        "consulta. Úsala antes de afirmar cualquier dato sobre el candidato."
+        "Busca en los CV y los proyectos del candidato la información relacionada con la "
+        "consulta. Úsala antes de afirmar cualquier dato sobre el candidato. Si trabajas en una "
+        "oferta concreta, pasa su 'identificador_oferta' para buscar solo en el CV elegido para ella."
     ),
     CONSULTAR_GUIA_CARTAS: "Consulta la guía de estilo de cartas de presentación de EmpleoFácil.",
 }
@@ -49,11 +51,13 @@ class HerramientasCandidaturas:
         recuperador: RecuperadorConocimiento,
         registro: RegistroOfertas,
         contactos: ServicioContactoOfertas,
+        elecciones_curriculum: RegistroEleccionesCurriculum,
     ) -> None:
         self._repositorio_ofertas = repositorio_ofertas
         self._recuperador = recuperador
         self._registro = registro
         self._contactos = contactos
+        self._elecciones_curriculum = elecciones_curriculum
 
     def buscar_ofertas(self, consulta: str, ubicacion: str | None = None) -> str:
         ofertas = self._buscar_con_contacto(consulta, ubicacion)
@@ -66,8 +70,10 @@ class HerramientasCandidaturas:
             return mensaje_oferta_desconocida(identificador)
         return formatear_oferta_completa(oferta)
 
-    def recuperar_datos_candidato(self, consulta: str) -> str:
-        return self._recuperar(consulta, TipoConocimiento.CANDIDATO)
+    def recuperar_datos_candidato(self, consulta: str, identificador_oferta: str | None = None) -> str:
+        return self._recuperar(
+            consulta, TipoConocimiento.CANDIDATO, self._fuente_curriculum_elegido(identificador_oferta)
+        )
 
     def consultar_guia_cartas(self, consulta: str) -> str:
         return self._recuperar(consulta, TipoConocimiento.EMPRESA)
@@ -90,6 +96,13 @@ class HerramientasCandidaturas:
         ofertas = self._repositorio_ofertas.buscar(consulta, ubicacion)
         return [self._contactos.completar(oferta) for oferta in ofertas]
 
-    def _recuperar(self, consulta: str, tipo: TipoConocimiento) -> str:
-        fragmentos = self._recuperador.recuperar(consulta, FRAGMENTOS_POR_CONSULTA, tipo)
+    def _fuente_curriculum_elegido(self, identificador_oferta: str | None) -> str | None:
+        """Sin oferta o sin CV elegido todavía (p. ej. al puntuar la tabla) se busca en todos los CV."""
+        if identificador_oferta is None:
+            return None
+        eleccion = self._elecciones_curriculum.obtener(identificador_oferta)
+        return eleccion.curriculum.nombre if eleccion else None
+
+    def _recuperar(self, consulta: str, tipo: TipoConocimiento, fuente: str | None = None) -> str:
+        fragmentos = self._recuperador.recuperar(consulta, FRAGMENTOS_POR_CONSULTA, tipo, fuente)
         return formatear_fragmentos(fragmentos)

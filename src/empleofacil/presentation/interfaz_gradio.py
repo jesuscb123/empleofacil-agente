@@ -18,11 +18,14 @@ from empleofacil.application.conversacion import (
     EventoMensaje,
     EventoRespuesta,
 )
+from empleofacil.application.curriculums import describir_problema_curriculums
 from empleofacil.application.sesion import ProveedorSesiones, SesionCandidato
 from empleofacil.domain.errores import ErrorTurnoAgente
+from empleofacil.domain.modelos import MAXIMO_CURRICULUMS, Curriculum, EleccionCurriculum
 from empleofacil.presentation.aprobacion import (
     DatosBorrador,
     decision_aprobar,
+    decision_cambiar_curriculum,
     decision_rechazar,
 )
 from empleofacil.presentation.mensajes_error import (
@@ -40,9 +43,10 @@ CABECERA_HTML = """
 <div class="cabecera">
   <span class="etiqueta">EMPLEOFÁCIL · ASISTENTE CON IA</span>
   <h1>Tu próxima candidatura, lista en minutos</h1>
-  <p>Sube tu CV, dime qué trabajo buscas y yo me encargo del resto. Tú solo revisas y envías.</p>
+  <p>Sube tus CV, dime qué trabajo buscas y yo me encargo del resto. Tú solo revisas y envías.</p>
   <div class="pasos">
-    <span class="paso">🔎 Busco ofertas y las puntúo según tu CV</span>
+    <span class="paso">🔎 Busco ofertas y las puntúo según tus CV</span>
+    <span class="paso">🧭 Elijo el CV que mejor encaja con cada oferta</span>
     <span class="paso">✍️ Redacto una carta adaptada a la oferta</span>
     <span class="paso">✅ Te la enseño para que la apruebes</span>
     <span class="paso">📧 Dejo el borrador en Gmail con tu CV</span>
@@ -51,22 +55,22 @@ CABECERA_HTML = """
 """
 COMO_FUNCIONA = """\
 ### 💡 Cómo funciona
-1. **Sube tu CV** en PDF. Solo se usa durante esta sesión.
+1. **Sube hasta 3 CV** en PDF, por ejemplo uno por perfil (backend, móvil, datos...). Solo se usan durante esta sesión.
 2. **Cuéntame qué buscas**: puesto, tecnología y, si quieres, ciudad.
-3. **Elige una oferta** de la tabla que te propongo.
-4. **Revisa la carta** y apruébala o pide cambios.
+3. **Elige una oferta** de la tabla que te propongo. Elegiré el CV que mejor encaja y te diré por qué.
+4. **Revisa la carta y el CV** y apruébalos, pide cambios o elige otro CV.
 """
 NOTA_PRIVACIDAD = "🔒 Nunca se envía nada: el borrador queda en tu Gmail para que lo revises tú."
 BIENVENIDA_CHAT = """\
 ### 👋 ¡Hola! Soy tu asistente de candidaturas
-Sube tu CV a la izquierda y dime qué trabajo buscas.
+Sube tus CV a la izquierda y dime qué trabajo buscas.
 """
 EJEMPLOS_MENSAJE = [
     "Busco trabajo de backend junior con Python en remoto",
     "Ofertas de desarrollador Android en Málaga",
     "Quiero empezar como analista de datos en Sevilla",
 ]
-TEXTO_SUBE_CV = "Sube tu CV en PDF para empezar."
+TEXTO_SUBE_CV = f"Sube tu CV en PDF para empezar (hasta {MAXIMO_CURRICULUMS}, uno por perfil)."
 TEXTO_PRIMERO_CV = "Primero sube tu CV en PDF."
 TEXTO_REVISA_CARTA = "He preparado la carta. Revísala abajo y dime si creo el borrador en Gmail."
 TEXTO_GMAIL_NO_CONFIGURADO = "Gmail no está configurado."
@@ -109,10 +113,41 @@ def formatear_pie(sesion: SesionCandidato, url_traza: str | None) -> str:
 
 
 def formatear_estado_cv(sesion: SesionCandidato, aviso_gmail: str | None) -> str:
-    estado = f"✅ CV cargado: {sesion.indexacion.fragmentos} fragmentos indexados"
+    nombres = " · ".join(f"`{cv.identificador}` {cv.nombre}" for cv in sesion.curriculums.todos())
+    estado = f"✅ CV cargados: {nombres} ({sesion.indexacion.fragmentos} fragmentos indexados)"
     if not sesion.puede_crear_borradores:
         estado += f" ⚠️ Solo se prepararán cartas, sin borrador: {aviso_gmail or TEXTO_GMAIL_NO_CONFIGURADO}"
     return estado + "."
+
+
+def formatear_valoraciones(eleccion: EleccionCurriculum, curriculums: list[Curriculum]) -> str:
+    nombres = {cv.identificador: cv.nombre for cv in curriculums}
+    filas = [
+        f"| `{valoracion.identificador_cv}` {nombres.get(valoracion.identificador_cv, '')} "
+        f"| {valoracion.puntuacion}/10 | {', '.join(valoracion.habilidades_coincidentes) or '—'} |"
+        for valoracion in eleccion.valoraciones
+    ]
+    return "\n".join(["| CV | Nota | Coincide en |", "| --- | --- | --- |", *filas])
+
+
+def formatear_eleccion_cv(
+    eleccion: EleccionCurriculum | None, curriculum_adjunto: Curriculum | None, curriculums: list[Curriculum]
+) -> str:
+    """Qué CV se adjunta y por qué, para que el candidato pueda decidir si lo cambia."""
+    if curriculum_adjunto is None:
+        return ""
+    texto = f"**📎 CV adjunto:** `{curriculum_adjunto.identificador}` {curriculum_adjunto.nombre}"
+    if eleccion is None or eleccion.curriculum != curriculum_adjunto:
+        return texto
+    texto += f" · decidido por: {eleccion.metodo.value}\n\n**Por qué:** {eleccion.motivo}"
+    if eleccion.valoraciones:
+        texto += "\n\n" + formatear_valoraciones(eleccion, curriculums)
+    return texto
+
+
+def opciones_curriculum(curriculums: list[Curriculum]) -> list[tuple[str, str]]:
+    """Pares (texto visible, valor) para el desplegable de CV."""
+    return [(f"{cv.identificador} · {cv.nombre}", cv.identificador) for cv in curriculums]
 
 
 # --- Estado visible ------------------------------------------------------------------------
@@ -126,6 +161,9 @@ class Pantalla:
     actividad: dict = field(default_factory=mensaje_actividad)
     panel_aprobacion_visible: bool = False
     borrador: str = ""
+    explicacion_cv: str = ""
+    selector_cv: dict = field(default_factory=gr.update)
+    borrador_pendiente: DatosBorrador | None = None  # Se guarda para saber qué CV se propuso.
     pie: str = ""
 
     def como_salidas(self) -> tuple:
@@ -134,6 +172,9 @@ class Pantalla:
             self.historial,
             gr.update(visible=self.panel_aprobacion_visible),
             self.borrador,
+            self.explicacion_cv,
+            self.selector_cv,
+            self.borrador_pendiente,
             self.pie,
         )
 
@@ -144,21 +185,34 @@ class Pantalla:
         if lineas:
             self.actividad["content"] += lineas + "\n"
 
-    def mostrar_borrador(self, borrador: DatosBorrador) -> None:
+    def mostrar_borrador(self, borrador: DatosBorrador, sesion: SesionCandidato) -> None:
         self.panel_aprobacion_visible = True
         self.borrador = formatear_borrador(borrador)
+        self.borrador_pendiente = borrador
+        self._mostrar_curriculum(borrador, sesion)
         self.anadir_respuesta(TEXTO_REVISA_CARTA)
+
+    def _mostrar_curriculum(self, borrador: DatosBorrador, sesion: SesionCandidato) -> None:
+        curriculums = sesion.curriculums.todos()
+        adjunto = sesion.curriculums.obtener(borrador.identificador_cv or "")
+        eleccion = sesion.elecciones_curriculum.obtener(borrador.identificador_oferta or "")
+        self.explicacion_cv = formatear_eleccion_cv(eleccion, adjunto, curriculums)
+        self.selector_cv = gr.update(
+            choices=opciones_curriculum(curriculums),
+            value=adjunto.identificador if adjunto else None,
+            interactive=len(curriculums) > 1,
+        )
 
     def terminar_actividad(self) -> None:
         self.actividad["metadata"]["status"] = "done"
 
 
-def aplicar_evento(evento: EventoConversacion, pantalla: Pantalla) -> None:
+def aplicar_evento(evento: EventoConversacion, pantalla: Pantalla, sesion: SesionCandidato) -> None:
     """Refleja en la pantalla un evento de la conversación."""
     if isinstance(evento, EventoMensaje):
         pantalla.anadir_actividad("\n".join(describir_mensaje(evento.mensaje, evento.es_subagente)))
     elif isinstance(evento, EventoAprobacionPendiente):
-        pantalla.mostrar_borrador(DatosBorrador.desde_accion(evento.acciones[0]))
+        pantalla.mostrar_borrador(DatosBorrador.desde_accion(evento.acciones[0]), sesion)
     elif isinstance(evento, EventoRespuesta) and evento.texto:
         pantalla.anadir_respuesta(evento.texto)
 
@@ -169,6 +223,8 @@ class PanelAprobacion:
 
     grupo: gr.Column
     borrador: gr.Markdown
+    explicacion_cv: gr.Markdown
+    selector_cv: gr.Dropdown
     motivo: gr.Textbox
     boton_aprobar: gr.Button
     boton_rechazar: gr.Button
@@ -179,6 +235,7 @@ class ComponentesPagina:
     """Piezas de la página que hay que conectar con los manejadores."""
 
     sesion: gr.State
+    borrador_pendiente: gr.State
     archivo_cv: gr.File
     estado_cv: gr.Markdown
     conversacion: gr.Chatbot
@@ -189,7 +246,15 @@ class ComponentesPagina:
 
     def salidas_turno(self) -> list:
         """Mismo orden que Pantalla.como_salidas()."""
-        return [self.conversacion, self.panel.grupo, self.panel.borrador, self.pie]
+        return [
+            self.conversacion,
+            self.panel.grupo,
+            self.panel.borrador,
+            self.panel.explicacion_cv,
+            self.panel.selector_cv,
+            self.borrador_pendiente,
+            self.pie,
+        ]
 
 
 class InterfazCandidaturas:
@@ -198,10 +263,14 @@ class InterfazCandidaturas:
 
     # --- Manejadores (los llama Gradio) ----------------------------------------------------
 
-    def cargar_cv(self, ruta_cv: str | None):
-        if not ruta_cv:
+    def cargar_cv(self, rutas_cv: list[str] | None):
+        if not rutas_cv:
             return None, TEXTO_SUBE_CV, []
-        sesion = self._proveedor_sesiones.crear_sesion(Path(ruta_cv))
+        rutas = [Path(ruta) for ruta in rutas_cv]
+        problema = describir_problema_curriculums(rutas)
+        if problema:
+            return None, f"⚠️ {problema}", []
+        sesion = self._proveedor_sesiones.crear_sesion(rutas)
         return sesion, formatear_estado_cv(sesion, self._proveedor_sesiones.aviso_gmail), []
 
     def enviar(self, mensaje: str, historial: list, sesion: SesionCandidato | None) -> Iterator[tuple]:
@@ -217,12 +286,40 @@ class InterfazCandidaturas:
             producir_eventos=lambda: sesion.conversacion.enviar(mensaje),
         )
 
-    def aprobar(self, historial: list, sesion: SesionCandidato) -> Iterator[tuple]:
+    def aprobar(
+        self,
+        identificador_cv_elegido: str | None,
+        borrador_pendiente: DatosBorrador | None,
+        historial: list,
+        sesion: SesionCandidato,
+    ) -> Iterator[tuple]:
+        """Si el candidato ha cambiado el CV en el desplegable, se rehace la carta en vez de aprobarla."""
+        curriculum_elegido = sesion.curriculums.obtener(identificador_cv_elegido or "")
+        if borrador_pendiente and curriculum_elegido and (
+            curriculum_elegido.identificador != borrador_pendiente.identificador_cv
+        ):
+            yield from self._cambiar_curriculum(curriculum_elegido, borrador_pendiente, historial, sesion)
+            return
         yield from self._ejecutar_turno(
             sesion,
             historial + [mensaje_usuario("✅ Apruebo el borrador.")],
             descripcion_traza="aprobación del borrador",
             producir_eventos=lambda: sesion.conversacion.resolver_aprobacion([decision_aprobar()]),
+        )
+
+    def _cambiar_curriculum(
+        self, curriculum: Curriculum, borrador: DatosBorrador, historial: list, sesion: SesionCandidato
+    ) -> Iterator[tuple]:
+        """La decisión humana queda registrada antes de que el agente rehaga la carta con ese CV."""
+        if borrador.identificador_oferta:
+            sesion.elecciones_curriculum.cambiar_por_candidato(borrador.identificador_oferta, curriculum)
+        yield from self._ejecutar_turno(
+            sesion,
+            historial + [mensaje_usuario(f"🔁 Usa mi CV {curriculum.nombre} para esta oferta.")],
+            descripcion_traza=f"cambio de CV a {curriculum.identificador}",
+            producir_eventos=lambda: sesion.conversacion.resolver_aprobacion(
+                [decision_cambiar_curriculum(curriculum)]
+            ),
         )
 
     def rechazar(self, motivo: str, historial: list, sesion: SesionCandidato) -> Iterator[tuple]:
@@ -247,7 +344,7 @@ class InterfazCandidaturas:
         yield pantalla.como_salidas()  # Muestra el mensaje del candidato antes de que el agente empiece.
 
         turno_trazado = self._trazar(sesion, descripcion_traza, producir_eventos)
-        yield from self._mostrar_eventos(turno_trazado, pantalla)
+        yield from self._mostrar_eventos(turno_trazado, pantalla, sesion)
 
         pantalla.terminar_actividad()
         pantalla.pie = formatear_pie(sesion, self._proveedor_sesiones.trazador.url_ultima_traza())
@@ -266,11 +363,13 @@ class InterfazCandidaturas:
         return turno_trazado
 
     @staticmethod
-    def _mostrar_eventos(producir_eventos: ProductorEventos, pantalla: Pantalla) -> Iterator[tuple]:
+    def _mostrar_eventos(
+        producir_eventos: ProductorEventos, pantalla: Pantalla, sesion: SesionCandidato
+    ) -> Iterator[tuple]:
         """Actualiza la pantalla con cada evento; si el turno falla, lo explica en el chat."""
         try:
             for evento in iterar_en_segundo_plano(producir_eventos):
-                aplicar_evento(evento, pantalla)
+                aplicar_evento(evento, pantalla, sesion)
                 yield pantalla.como_salidas()
         except ErrorTurnoAgente as error:
             pantalla.anadir_respuesta(describir_error_turno(error))
@@ -290,6 +389,7 @@ class InterfazCandidaturas:
     @staticmethod
     def _crear_componentes() -> ComponentesPagina:
         sesion = gr.State(None)
+        borrador_pendiente = gr.State(None)
         gr.HTML(CABECERA_HTML)
         with gr.Row(equal_height=False):
             with gr.Column(scale=1, min_width=300):
@@ -301,6 +401,7 @@ class InterfazCandidaturas:
                 pie = gr.Markdown(elem_classes="pie")
         return ComponentesPagina(
             sesion=sesion,
+            borrador_pendiente=borrador_pendiente,
             archivo_cv=archivo_cv,
             estado_cv=estado_cv,
             conversacion=conversacion,
@@ -313,8 +414,13 @@ class InterfazCandidaturas:
     @staticmethod
     def _crear_columna_lateral() -> tuple[gr.File, gr.Markdown]:
         with gr.Column(elem_classes="tarjeta"):
-            gr.Markdown("### 📄 Tu CV")
-            archivo_cv = gr.File(label="Arrastra aquí tu CV (PDF)", file_types=[".pdf"], type="filepath")
+            gr.Markdown("### 📄 Tus CV")
+            archivo_cv = gr.File(
+                label=f"Arrastra aquí hasta {MAXIMO_CURRICULUMS} CV (PDF)",
+                file_types=[".pdf"],
+                file_count="multiple",
+                type="filepath",
+            )
             estado_cv = gr.Markdown(TEXTO_SUBE_CV, elem_classes="estado-cv")
         with gr.Column(elem_classes="tarjeta"):
             gr.Markdown(COMO_FUNCIONA)
@@ -353,6 +459,12 @@ class InterfazCandidaturas:
                 "### ✉️ Revisa tu carta antes de crear el borrador", elem_classes="titulo-panel"
             )
             borrador = gr.Markdown(elem_classes="borrador-carta")
+            explicacion_cv = gr.Markdown(elem_classes="eleccion-cv")
+            selector_cv = gr.Dropdown(
+                label="CV que se adjuntará (si eliges otro, rehago la carta con él)",
+                choices=[],
+                interactive=True,
+            )
             motivo = gr.Textbox(
                 label="¿Qué cambiarías?",
                 placeholder="Solo si pides cambios. Ej.: menciona mi proyecto de fin de grado",
@@ -360,7 +472,7 @@ class InterfazCandidaturas:
             with gr.Row():
                 boton_aprobar = gr.Button("✅ Crear borrador en Gmail", variant="primary")
                 boton_rechazar = gr.Button("✏️ Pedir cambios", variant="secondary")
-        return PanelAprobacion(grupo, borrador, motivo, boton_aprobar, boton_rechazar)
+        return PanelAprobacion(grupo, borrador, explicacion_cv, selector_cv, motivo, boton_aprobar, boton_rechazar)
 
     def _conectar_eventos(self, componentes: ComponentesPagina) -> None:
         salidas = componentes.salidas_turno()
@@ -374,7 +486,11 @@ class InterfazCandidaturas:
                 self.enviar, [componentes.entrada, componentes.conversacion, componentes.sesion], salidas
             ).then(vaciar_texto, None, componentes.entrada)
         panel = componentes.panel
-        panel.boton_aprobar.click(self.aprobar, [componentes.conversacion, componentes.sesion], salidas)
+        panel.boton_aprobar.click(
+            self.aprobar,
+            [panel.selector_cv, componentes.borrador_pendiente, componentes.conversacion, componentes.sesion],
+            salidas,
+        )
         panel.boton_rechazar.click(
             self.rechazar, [panel.motivo, componentes.conversacion, componentes.sesion], salidas
         ).then(vaciar_texto, None, panel.motivo)

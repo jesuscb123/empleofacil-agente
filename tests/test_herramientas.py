@@ -6,22 +6,27 @@ from empleofacil.application.agente.herramientas import (
     HerramientasCandidaturas,
 )
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
 from empleofacil.domain.modelos import ContactoEmpresa, TipoConocimiento
 from dobles import (
+    OFERTA,
     OFERTA_SIN_CORREO,
     BuscadorContactoFijo,
     RecuperadorEspia,
     RepositorioOfertasFijo,
+    SelectorUltimoCurriculum,
     crear_contactos,
+    crear_curriculums,
 )
 
 
-def crear_herramientas(repositorio=None, recuperador=None, registro=None, contactos=None):
+def crear_herramientas(repositorio=None, recuperador=None, registro=None, contactos=None, elecciones=None):
     return HerramientasCandidaturas(
         repositorio or RepositorioOfertasFijo(),
         recuperador or RecuperadorEspia(),
         registro or RegistroOfertas(),
         contactos or crear_contactos(),
+        elecciones or RegistroEleccionesCurriculum(),
     )
 
 
@@ -83,3 +88,29 @@ def test_se_exponen_las_cuatro_herramientas_con_su_nombre():
         BUSCAR_OFERTAS, OBTENER_OFERTA, RECUPERAR_DATOS_CANDIDATO, CONSULTAR_GUIA_CARTAS
     }
     assert all(herramienta.name == nombre for nombre, herramienta in herramientas_langchain.items())
+
+
+def test_sin_oferta_recupera_datos_de_todos_los_cv():
+    recuperador = RecuperadorEspia()
+
+    crear_herramientas(recuperador=recuperador).recuperar_datos_candidato("python")
+
+    assert recuperador.fuentes_pedidas == [None]
+
+
+def test_con_oferta_y_cv_elegido_recupera_solo_de_ese_cv():
+    recuperador, elecciones = RecuperadorEspia(), RegistroEleccionesCurriculum()
+    elecciones.registrar(SelectorUltimoCurriculum().elegir(OFERTA, crear_curriculums().todos()))
+    herramientas = crear_herramientas(recuperador=recuperador, elecciones=elecciones)
+
+    herramientas.recuperar_datos_candidato("python", identificador_oferta="ef-001")
+
+    assert recuperador.fuentes_pedidas == ["cv_android.pdf"]
+
+
+def test_con_oferta_sin_cv_elegido_todavia_recupera_de_todos():
+    recuperador = RecuperadorEspia()
+
+    crear_herramientas(recuperador=recuperador).recuperar_datos_candidato("python", identificador_oferta="ef-001")
+
+    assert recuperador.fuentes_pedidas == [None]

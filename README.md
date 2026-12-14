@@ -33,7 +33,9 @@ src/empleofacil/
     agente/          Agente DeepAgents: herramientas, formato de textos e instrucciones.
     conversacion.py  Convierte lo que hace el agente en eventos sencillos para la interfaz.
     sesion.py        Qué es una sesión de candidato y quién la crea (interfaz ProveedorSesiones).
-    puertos.py       Interfaces ligadas al agente: AgenteConversacional y Trazador.
+    puertos.py       Interfaces de aplicación: AgenteConversacional, Trazador, SelectorCurriculum y JuezCurriculums.
+    curriculums.py   Los CV del candidato (hasta 3) y sus reglas.
+    eleccion_curriculum.py  Elige el CV de cada oferta (juez LLM + respaldo) y recuerda la elección.
   infrastructure/  Implementaciones reales: OpenRouter, Adzuna, Hunter, Gmail, Chroma, Langfuse.
   presentation/    Interfaz Gradio y chat de terminal. Solo muestran y recogen datos.
   arranque.py      Raíz de composición: único sitio donde se eligen las implementaciones.
@@ -116,6 +118,7 @@ python scripts/buscar_ofertas.py "python" "Madrid"
 - Orquestador: busca ofertas, puntúa el encaje con el CV y pregunta a qué ofertas postular.
 - Subagente `redactor-cartas`: redacta la carta de una oferta siguiendo la guía de EmpleoFácil.
 - Subagente `verificador-cartas`: comprueba que la carta no inventa datos del candidato.
+- Herramienta `elegir_cv`: decide qué CV encaja mejor con la oferta elegida (ver «Elección del CV»).
 - `src/empleofacil/arranque.py` es la raíz de composición: el único sitio donde se eligen implementaciones concretas.
 
 Prueba en terminal (requiere haber indexado antes el CV):
@@ -124,6 +127,18 @@ Prueba en terminal (requiere haber indexado antes el CV):
 python scripts/chat_agente.py
 python scripts/chat_agente.py --modelo anthropic/claude-sonnet-5.5   # comparar otro modelo
 ```
+
+### Elección del CV para cada oferta
+
+El candidato puede subir hasta **3 CV**, cada uno centrado en un perfil (backend, móvil, datos...). Cuando elige una oferta, el agente llama a `elegir_cv`:
+
+1. Con un solo CV no se consulta a nadie.
+2. Con varios, un **juez LLM vía OpenRouter** (`JuezCurriculumsLLM`, salida estructurada) pone una nota de 0 a 10 a cada CV, lista las habilidades de la oferta que aparecen en cada uno y explica la elección en una o dos frases. El modelo se elige con `MODELO_SELECTOR_CV` (puede ser uno gratuito); si no se indica, se usa `OPENROUTER_MODEL`.
+3. Si OpenRouter falla o responde algo no válido, se usa el primer CV y se indica en el motivo.
+
+A partir de ahí, el redactor y el verificador solo buscan en ese CV, y el borrador lo adjunta. La elección (CV, notas, habilidades y motivo) queda en la traza de Langfuse como resultado de `elegir_cv`, y la llamada al juez aparece como `juez-cv`. Al aprobar, el candidato ve el CV elegido y el porqué, y puede cambiarlo en un desplegable: entonces el agente rehace la carta con el nuevo CV para que texto y adjunto coincidan.
+
+El selector está detrás del puerto `SelectorCurriculum` (capa de aplicación), así que se puede sustituir por otro criterio sin tocar el agente.
 
 ### Límites de gasto
 
@@ -140,7 +155,7 @@ El agente crea la candidatura como **borrador** en Gmail (carta + CV adjunto). N
 1. En Google Cloud: habilita la Gmail API, configura la pantalla de consentimiento (External, con tu cuenta de pruebas como test user) y crea un cliente OAuth de tipo **Desktop app**.
 2. Guarda el JSON como `data/privado/credentials.json`.
 3. Ejecuta `python scripts/autorizar_gmail.py` y acepta el permiso. Se guarda `data/privado/token_gmail.json`.
-4. El CV adjunto es el primer PDF de `data/privado/` (o el de `CV_RUTA` en `.env`).
+4. En el chat de terminal, los CV son los PDF de `data/privado/` (hasta 3, por orden alfabético) o los de `CV_RUTA` en `.env` (separados por `;`). El agente elige cuál adjuntar en cada oferta.
 
 En el Space de Hugging Face, el token se pasa como secreto `GMAIL_TOKEN_JSON`.
 
@@ -155,13 +170,14 @@ El chat muestra el enlace a la traza de cada turno.
 
 ## Interfaz web y Space de Hugging Face
 
-`python app.py` abre la interfaz Gradio en local (http://127.0.0.1:7860). Cada visitante sube su CV, que se indexa solo en memoria para su sesión, y conversa con el agente. Antes de crear el borrador, la carta aparece con los botones **Crear borrador** y **Pedir cambios**.
+`python app.py` abre la interfaz Gradio en local (http://127.0.0.1:7860). Cada visitante sube hasta 3 CV, que se indexan solo en memoria para su sesión, y conversa con el agente. Antes de crear el borrador, la carta aparece con el CV elegido y su motivo, un desplegable para cambiar de CV y los botones **Crear borrador** y **Pedir cambios**.
 
 ### Secretos del Space (Settings → Variables and secrets)
 
 | Secreto | Para qué |
 | --- | --- |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Modelo de lenguaje |
+| `MODELO_SELECTOR_CV` | Opcional: modelo que elige el CV de cada oferta (por defecto, el mismo) |
 | `CLAVE_ACCESO` | Contraseña de la demo (cualquier usuario) |
 | `PRESUPUESTO_TOTAL_USD` | Tope de gasto sumando todas las sesiones (5 $ por defecto) |
 | `PRESUPUESTO_SESION_USD` | Tope por sesión (0,50 $ por defecto) |

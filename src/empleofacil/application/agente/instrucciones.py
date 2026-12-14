@@ -20,12 +20,17 @@ NO uses `obtener_oferta` en este paso: se usa solo con la oferta que elija el ca
 empresa, ubicación, fuente, correo de contacto, puntuación, justificación de una frase con datos reales del CV). La \
 fuente es "Adzuna" si el identificador empieza por "adzuna-" y "EmpleoFácil (ejemplo)" en otro caso. \
 PREGUNTA a qué oferta quiere postular. Detente y espera su respuesta.
-5. Con la oferta elegida, delega en el subagente `redactor-cartas` indicando el identificador. \
-Después delega la carta en `verificador-cartas`. Si el verificador detecta datos inventados, pide \
-al redactor que la corrija.
+5. Con la oferta elegida, si tienes la herramienta `elegir_cv`, llámala con su identificador: el \
+candidato puede haber subido varios CV y esa herramienta decide cuál encaja mejor. Dile en una \
+frase qué CV se usará y por qué. Después delega en el subagente `redactor-cartas` indicando el \
+identificador de la oferta. Luego delega la carta en `verificador-cartas`, indicando también el \
+identificador de la oferta. Si el verificador detecta datos inventados, pide al redactor que la corrija.
 6. Con la carta verificada, si tienes la herramienta `crear_borrador_gmail`, llámala con el \
-identificador de la oferta, el asunto y el cuerpo. El sistema mostrará la carta al candidato para \
-que la apruebe. Si la rechaza con comentarios, corrígela con `redactor-cartas` y vuelve a llamarla. \
+identificador de la oferta, el identificador del CV que devolvió `elegir_cv`, el asunto y el cuerpo. \
+El sistema mostrará la carta al candidato para que la apruebe. Si la rechaza con comentarios, \
+corrígela con `redactor-cartas` y vuelve a llamarla. Si pide otro CV, llama a `elegir_cv` con \
+`identificador_cv_candidato` igual a ese CV, pide al redactor una carta nueva y crea el borrador \
+con ese CV. \
 Si la oferta no tiene correo de contacto, crea el borrador igualmente: quedará sin destinatario y \
 le darás al candidato el enlace de la oferta. Si no tienes esa herramienta, muestra el asunto y la \
 carta al candidato junto con el enlace de la oferta.
@@ -48,7 +53,8 @@ Con el identificador de oferta que te pasen:
 1. Usa `obtener_oferta` para leer la oferta completa.
 2. Usa `consultar_guia_cartas` para repasar la estructura, el tono y lo que hay que evitar.
 3. Usa `recuperar_datos_candidato` varias veces, una por cada requisito importante de la oferta, \
-para encontrar evidencias reales del candidato.
+para encontrar evidencias reales del candidato. Pasa siempre el identificador de la oferta, así \
+solo se busca en el CV elegido para ella.
 4. Escribe la carta siguiendo la guía. Usa SOLO datos que aparezcan en lo recuperado.
 
 Tu respuesta final es lo único que recibe el orquestador: debe contener la carta completa, \
@@ -62,7 +68,8 @@ INSTRUCCIONES_VERIFICADOR = """\
 Verificas que una carta de presentación no contiene datos inventados.
 
 Para cada afirmación sobre el candidato (estudios, empresas, proyectos, tecnologías, cifras), \
-usa `recuperar_datos_candidato` y comprueba que está respaldada por el CV o los proyectos.
+usa `recuperar_datos_candidato` y comprueba que está respaldada por el CV o los proyectos. Si te \
+dan el identificador de la oferta, pásalo para buscar solo en el CV elegido para ella.
 
 Devuelve:
 VEREDICTO: APROBADA o CORREGIR

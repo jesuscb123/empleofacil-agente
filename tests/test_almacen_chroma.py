@@ -60,3 +60,11 @@ def test_e5_anade_los_prefijos_que_espera_el_modelo():
 
 def test_cuenta_los_fragmentos_indexados(almacen):
     assert almacen.cantidad_fragmentos() == 2
+
+
+def test_filtra_por_tipo_y_por_documento_de_origen(almacen):
+    almacen.indexar([FragmentoConocimiento("Apps Android con Kotlin y Python", "cv_android.pdf", TipoConocimiento.CANDIDATO)])
+
+    resultado = almacen.recuperar("python", limite=5, tipo=TipoConocimiento.CANDIDATO, fuente="cv_android.pdf")
+
+    assert [fragmento.fuente for fragmento in resultado] == ["cv_android.pdf"]

@@ -1,7 +1,5 @@
 """Pruebas del agente completo (DeepAgents) con un modelo falso que sigue un guion."""
 
-from pathlib import Path
-
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
@@ -10,12 +8,15 @@ from empleofacil.application.agente.fabrica import crear_agente_candidaturas, mo
 from empleofacil.application.agente.herramienta_borrador import HerramientaBorrador
 from empleofacil.application.agente.herramientas import HerramientasCandidaturas
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
+from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
 from dobles import (
     ModeloGuionizado,
     RecuperadorEspia,
     RepositorioOfertasFijo,
+    SelectorUltimoCurriculum,
     ServicioBorradoresEspia,
     crear_contactos,
+    crear_curriculums,
     llamada_herramienta,
 )
 
@@ -24,7 +25,11 @@ CONFIGURACION = {"configurable": {"thread_id": "prueba"}}
 
 def crear_herramientas(repositorio=None, registro=None) -> HerramientasCandidaturas:
     return HerramientasCandidaturas(
-        repositorio or RepositorioOfertasFijo(), RecuperadorEspia(), registro or RegistroOfertas(), crear_contactos()
+        repositorio or RepositorioOfertasFijo(),
+        RecuperadorEspia(),
+        registro or RegistroOfertas(),
+        crear_contactos(),
+        RegistroEleccionesCurriculum(),
     )
 
 
@@ -72,7 +77,7 @@ def guion_con_borrador() -> list[AIMessage]:
         llamada_herramienta("buscar_ofertas", {"consulta": "python"}, "1"),
         llamada_herramienta(
             "crear_borrador_gmail",
-            {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
+            {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
             "2",
         ),
         AIMessage(content="Listo."),
@@ -82,7 +87,7 @@ def guion_con_borrador() -> list[AIMessage]:
 def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
     servicio = ServicioBorradoresEspia()
     registro = RegistroOfertas()
-    borrador = HerramientaBorrador(servicio, registro, crear_contactos(), Path("cv.pdf"))
+    borrador = HerramientaBorrador(servicio, registro, crear_contactos(), crear_curriculums())
     agente = crear_agente_candidaturas(
         ModeloGuionizado(responses=guion_con_borrador()), crear_herramientas(registro=registro), InMemorySaver(), borrador
     )
@@ -95,7 +100,7 @@ def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
 
 
-def montar(servicio_borradores=None, ruta_cv=None, respuestas=None):
+def montar(servicio_borradores=None, curriculums=None, respuestas=None, selector=None):
     return montar_agente_candidato(
         modelo=ModeloGuionizado(responses=respuestas or [AIMessage(content="hola")]),
         repositorio_ofertas=RepositorioOfertasFijo(),
@@ -103,7 +108,8 @@ def montar(servicio_borradores=None, ruta_cv=None, respuestas=None):
         contactos=crear_contactos(),
         memoria_conversacion=InMemorySaver(),
         servicio_borradores=servicio_borradores,
-        ruta_cv=ruta_cv,
+        curriculums=curriculums,
+        selector_curriculum=selector,
     )
 
 
@@ -117,10 +123,47 @@ def test_montar_sin_cv_no_permite_borradores_aunque_haya_correo():
 
 def test_montar_comparte_las_ofertas_entre_la_busqueda_y_el_borrador():
     servicio = ServicioBorradoresEspia()
-    montado = montar(servicio, Path("cv.pdf"), guion_con_borrador())
+    montado = montar(servicio, crear_curriculums(), guion_con_borrador())
 
     montado.agente.invoke(mensaje_usuario("python"), CONFIGURACION)
     montado.agente.invoke(Command(resume={"decisions": [{"type": "approve"}]}), CONFIGURACION)
 
     assert montado.puede_crear_borradores is True
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
+
+
+def test_con_varios_cv_el_agente_elige_uno_y_el_borrador_adjunta_ese():
+    servicio, selector = ServicioBorradoresEspia(), SelectorUltimoCurriculum()
+    respuestas = [
+        llamada_herramienta("buscar_ofertas", {"consulta": "python"}, "1"),
+        llamada_herramienta("elegir_cv", {"identificador_oferta": "ef-001"}, "2"),
+        llamada_herramienta(
+            "crear_borrador_gmail",
+            {"identificador_oferta": "ef-001", "identificador_cv": "cv-2", "asunto": "A", "cuerpo": "C"},
+            "3",
+        ),
+        AIMessage(content="Listo."),
+    ]
+    montado = montar(servicio, crear_curriculums(), respuestas, selector)
+
+    resultado = montado.agente.invoke(mensaje_usuario("python"), CONFIGURACION)
+    montado.agente.invoke(Command(resume={"decisions": [{"type": "approve"}]}), CONFIGURACION)
+
+    resultado_eleccion = next(m.content for m in resultado["messages"] if getattr(m, "name", None) == "elegir_cv")
+    assert "cv-2 (cv_android.pdf)" in resultado_eleccion
+    assert montado.elecciones_curriculum.obtener("ef-001").curriculum.identificador == "cv-2"
+    assert selector.ofertas_consultadas == ["ef-001"] and servicio.adjuntos == ["cv_android.pdf"]
+
+
+def test_sin_selector_no_se_ofrece_elegir_cv():
+    ModeloQueRegistraHerramientas.herramientas_ofrecidas = []
+    montar_agente_candidato(
+        modelo=ModeloQueRegistraHerramientas(responses=[AIMessage(content="hola")]),
+        repositorio_ofertas=RepositorioOfertasFijo(),
+        recuperador=RecuperadorEspia(),
+        contactos=crear_contactos(),
+        memoria_conversacion=InMemorySaver(),
+        curriculums=crear_curriculums(),
+    ).agente.invoke(mensaje_usuario("hola"), CONFIGURACION)
+
+    assert "elegir_cv" not in ModeloQueRegistraHerramientas.herramientas_ofrecidas[0]

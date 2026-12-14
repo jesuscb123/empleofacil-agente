@@ -4,6 +4,7 @@ Las demás capas solo conocen interfaces (puertos). Aquí se decide, por ejemplo
 repositorio de ofertas es Adzuna con el catálogo de respaldo, o que los borradores van a Gmail.
 """
 
+import dataclasses
 import logging
 from pathlib import Path
 
@@ -15,9 +16,10 @@ from empleofacil.application.agente.fabrica import (
     montar_agente_candidato,
 )
 from empleofacil.application.contactos import ServicioContactoOfertas
-from empleofacil.application.puertos import Trazador
+from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.eleccion_curriculum import SelectorCurriculumConJuez
+from empleofacil.application.puertos import SelectorCurriculum, Trazador
 from empleofacil.config import (
-    ConfiguracionGmail,
     ConfiguracionOpenRouter,
     ConfiguracionTrazas,
     cargar_clave_hunter,
@@ -35,6 +37,8 @@ from empleofacil.infrastructure.correo.gmail import (
     ServicioBorradoresGmail,
     crear_cliente_gmail,
 )
+from empleofacil.infrastructure.documentos.cargador_local import CargadorDocumentosLocal
+from empleofacil.infrastructure.llm.juez_curriculums import JuezCurriculumsLLM
 from empleofacil.infrastructure.llm.openrouter import crear_modelo_chat
 from empleofacil.infrastructure.observabilidad.anonimizador import (
     AnonimizadorDatosPersonales,
@@ -108,6 +112,15 @@ def construir_servicio_contactos(cliente_http: httpx.Client) -> ServicioContacto
     return ServicioContactoOfertas(construir_buscador_contactos(cliente_http))
 
 
+# --- Elección del CV para cada oferta -------------------------------------------------------
+
+
+def construir_selector_curriculum(configuracion_modelo: ConfiguracionOpenRouter) -> SelectorCurriculum:
+    """El juez es un modelo de OpenRouter, el del agente u otro indicado en MODELO_SELECTOR_CV."""
+    configuracion_juez = dataclasses.replace(configuracion_modelo, modelo=configuracion_modelo.modelo_eleccion_cv)
+    return SelectorCurriculumConJuez(JuezCurriculumsLLM(crear_modelo_chat(configuracion_juez)))
+
+
 # --- Correo y trazas ---------------------------------------------------------------------
 
 
@@ -154,13 +167,15 @@ def abrir_indice_en_disco() -> AlmacenConocimientoChroma:
 def construir_agente(
     cliente_http: httpx.Client,
     configuracion_modelo: ConfiguracionOpenRouter,
-    configuracion_gmail: ConfiguracionGmail | None = None,
+    rutas_cv: list[Path],
+    token_gmail: str | None = None,
 ) -> AgenteMontado:
-    """Sin configuración de Gmail el agente prepara cartas pero no crea borradores."""
-    servicio_borradores, ruta_cv = None, None
-    if configuracion_gmail is not None:
-        servicio_borradores, _ = construir_servicio_borradores(configuracion_gmail.token_json)
-        ruta_cv = configuracion_gmail.ruta_cv
+    """Sin token de Gmail el agente prepara cartas pero no crea borradores.
+
+    Los CV de `rutas_cv` deben estar ya indexados en disco (scripts/indexar_conocimiento.py).
+    """
+    servicio_borradores, _ = construir_servicio_borradores(token_gmail)
+    curriculums = CurriculumsCandidato.cargar(rutas_cv, CargadorDocumentosLocal()) if rutas_cv else None
     return montar_agente_candidato(
         modelo=crear_modelo_chat(configuracion_modelo),
         repositorio_ofertas=construir_repositorio_ofertas(cliente_http),
@@ -168,7 +183,8 @@ def construir_agente(
         contactos=construir_servicio_contactos(cliente_http),
         memoria_conversacion=InMemorySaver(),
         servicio_borradores=servicio_borradores,
-        ruta_cv=ruta_cv,
+        curriculums=curriculums,
+        selector_curriculum=construir_selector_curriculum(configuracion_modelo),
     )
 
 
@@ -182,7 +198,7 @@ def construir_fabrica_sesiones(
     configuracion_trazas: ConfiguracionTrazas | None,
     limites: LimitesSesion,
 ) -> FabricaSesiones:
-    """Cada visitante sube su CV y obtiene una sesión aislada."""
+    """Cada visitante sube sus CV (hasta 3) y obtiene una sesión aislada."""
     servicio_borradores, aviso_gmail = construir_servicio_borradores(token_gmail)
     return FabricaSesiones(
         modelo=crear_modelo_chat(configuracion_modelo),
@@ -190,6 +206,8 @@ def construir_fabrica_sesiones(
         repositorio_ofertas=construir_repositorio_ofertas(cliente_http),
         contactos=construir_servicio_contactos(cliente_http),
         servicio_borradores=servicio_borradores,
+        selector_curriculum=construir_selector_curriculum(configuracion_modelo),
+        cargador_documentos=CargadorDocumentosLocal(),
         trazador=construir_trazador(configuracion_trazas),
         rutas_documentacion_empresa=sorted(CARPETA_CONOCIMIENTO_EMPRESA.glob("*.md")),
         limites=limites,
