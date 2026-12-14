@@ -2,13 +2,10 @@
 
 from langchain_core.tools import BaseTool, tool
 
-from empleofacil.application.agente.formato import (
-    mensaje_curriculum_desconocido,
-    mensaje_oferta_desconocida,
-)
+from empleofacil.application.agente.formato import mensaje_oferta_desconocida
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
-from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.eleccion_curriculum import ServicioEleccionCurriculum
 from empleofacil.domain.errores import ErrorCreacionBorrador
 from empleofacil.domain.modelos import BorradorCreado, CartaPresentacion, Curriculum, OfertaEmpleo
 from empleofacil.domain.puertos import ServicioBorradores
@@ -16,7 +13,7 @@ from empleofacil.domain.puertos import ServicioBorradores
 NOMBRE_HERRAMIENTA_BORRADOR = "crear_borrador_gmail"
 DESCRIPCION_HERRAMIENTA_BORRADOR = (
     "Crea en Gmail un borrador de candidatura (NO lo envía) con la carta y el CV adjunto. "
-    "'identificador_cv' es el CV que devolvió elegir_cv para esta oferta. "
+    "El CV adjunto es siempre el que eligió elegir_cv para esa oferta. "
     "Úsala solo con una carta ya verificada. El candidato tendrá que aprobarla."
 )
 
@@ -29,21 +26,20 @@ class HerramientaBorrador:
         servicio_borradores: ServicioBorradores,
         registro: RegistroOfertas,
         contactos: ServicioContactoOfertas,
-        curriculums: CurriculumsCandidato,
+        eleccion_curriculum: ServicioEleccionCurriculum,
     ) -> None:
         self._servicio_borradores = servicio_borradores
         self._registro = registro
         self._contactos = contactos
-        self._curriculums = curriculums
+        self._eleccion_curriculum = eleccion_curriculum
 
-    def crear_borrador(self, identificador_oferta: str, identificador_cv: str, asunto: str, cuerpo: str) -> str:
+    def crear_borrador(self, identificador_oferta: str, asunto: str, cuerpo: str) -> str:
         """Devuelve siempre un texto para el agente, también cuando algo falla."""
         oferta = self._registro.obtener(identificador_oferta)
         if oferta is None:
             return mensaje_oferta_desconocida(identificador_oferta)
-        curriculum = self._curriculums.obtener(identificador_cv)
-        if curriculum is None:
-            return mensaje_curriculum_desconocido(identificador_cv)
+        # El adjunto lo decide la elección registrada, nunca un argumento del modelo de lenguaje.
+        curriculum = self._eleccion_curriculum.eleccion_para(oferta).curriculum
         oferta_con_contacto = self._contactos.completar(oferta)
         carta = CartaPresentacion(oferta=oferta_con_contacto, asunto=asunto, cuerpo=cuerpo)
         try:

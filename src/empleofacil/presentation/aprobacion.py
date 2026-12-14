@@ -17,7 +17,6 @@ class DatosBorrador:
     identificador_oferta: str | None
     asunto: str | None
     cuerpo: str | None
-    identificador_cv: str | None = None
 
     @classmethod
     def desde_accion(cls, accion: dict) -> "DatosBorrador":
@@ -27,7 +26,6 @@ class DatosBorrador:
             identificador_oferta=argumentos.get("identificador_oferta"),
             asunto=argumentos.get("asunto"),
             cuerpo=argumentos.get("cuerpo"),
-            identificador_cv=argumentos.get("identificador_cv"),
         )
 
 
@@ -35,7 +33,6 @@ def describir_borrador(borrador: DatosBorrador) -> str:
     """Versión de texto plano para la terminal."""
     return (
         f"\n📧 Borrador para la oferta {borrador.identificador_oferta}\n"
-        f"CV adjunto: {borrador.identificador_cv}\n"
         f"Asunto: {borrador.asunto}\n"
         f"{SEPARADOR}\n{borrador.cuerpo}\n{SEPARADOR}"
     )
@@ -50,11 +47,13 @@ def decision_rechazar(motivo: str) -> dict:
 
 
 def decision_cambiar_curriculum(curriculum: Curriculum) -> dict:
-    """Cambiar el CV obliga a rehacer la carta: si no, el texto y el adjunto no coincidirían."""
+    """Cambiar el CV obliga a rehacer la carta: si no, el texto y el adjunto no coincidirían.
+
+    El cambio ya está registrado antes de llegar aquí; el mensaje solo le pide al agente que rehaga la carta.
+    """
     return decision_rechazar(
-        f"Prefiero usar el CV {curriculum.identificador} ({curriculum.nombre}) para esta oferta. "
-        f"Llama a elegir_cv con identificador_cv_candidato={curriculum.identificador} y rehaz la "
-        "carta basándote solo en ese CV."
+        f"He cambiado el CV de esta oferta a {curriculum.nombre} y ya está registrado. Llama a "
+        "elegir_cv para confirmarlo y rehaz la carta basándote solo en ese CV."
     )
 
 

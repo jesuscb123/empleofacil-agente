@@ -62,10 +62,6 @@ def mensaje_oferta_desconocida(identificador: str) -> str:
     return f"No conozco la oferta {identificador}. Búscala antes con buscar_ofertas."
 
 
-def mensaje_curriculum_desconocido(identificador_cv: str) -> str:
-    return f"No existe el CV {identificador_cv}. Usa el identificador que devolvió elegir_cv."
-
-
 def formatear_valoracion(valoracion: ValoracionCurriculum, curriculums: list[Curriculum]) -> str:
     nombres = {curriculum.identificador: curriculum.nombre for curriculum in curriculums}
     nombre = nombres.get(valoracion.identificador_cv, "CV desconocido")
@@ -84,5 +80,8 @@ def formatear_eleccion_curriculum(eleccion: EleccionCurriculum, curriculums: lis
     if eleccion.valoraciones:
         lineas.append("Valoraciones:")
         lineas.extend(formatear_valoracion(valoracion, curriculums) for valoracion in eleccion.valoraciones)
-    lineas.append(f"Usa identificador_cv={elegido.identificador} al crear el borrador.")
+    lineas.append(
+        f"Al candidato dile exactamente que se usará {elegido.nombre} y el motivo anterior. "
+        "Ese CV es el que se adjuntará en el borrador."
+    )
     return "\n".join(lineas)

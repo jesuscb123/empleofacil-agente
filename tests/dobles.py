@@ -13,6 +13,10 @@ from langchain_core.messages import AIMessage
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.eleccion_curriculum import (
+    RegistroEleccionesCurriculum,
+    ServicioEleccionCurriculum,
+)
 from empleofacil.domain.errores import ErrorSeleccionCurriculum
 from empleofacil.domain.modelos import (
     BorradorCreado,
@@ -159,6 +163,16 @@ def crear_curriculums(*nombres: str) -> CurriculumsCandidato:
     nombres = nombres or ("cv_backend.pdf", "cv_android.pdf")
     return CurriculumsCandidato(
         [crear_curriculum(f"cv-{posicion}", nombre) for posicion, nombre in enumerate(nombres, start=1)]
+    )
+
+
+def crear_eleccion_curriculum(
+    selector=None, registro: RegistroEleccionesCurriculum | None = None, curriculums: CurriculumsCandidato | None = None
+) -> ServicioEleccionCurriculum:
+    return ServicioEleccionCurriculum(
+        selector or SelectorUltimoCurriculum(),
+        registro if registro is not None else RegistroEleccionesCurriculum(),
+        curriculums or crear_curriculums(),
     )
 
 

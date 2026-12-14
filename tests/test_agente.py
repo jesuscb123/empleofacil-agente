@@ -17,6 +17,7 @@ from dobles import (
     ServicioBorradoresEspia,
     crear_contactos,
     crear_curriculums,
+    crear_eleccion_curriculum,
     llamada_herramienta,
 )
 
@@ -77,7 +78,7 @@ def guion_con_borrador() -> list[AIMessage]:
         llamada_herramienta("buscar_ofertas", {"consulta": "python"}, "1"),
         llamada_herramienta(
             "crear_borrador_gmail",
-            {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
+            {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
             "2",
         ),
         AIMessage(content="Listo."),
@@ -87,7 +88,7 @@ def guion_con_borrador() -> list[AIMessage]:
 def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
     servicio = ServicioBorradoresEspia()
     registro = RegistroOfertas()
-    borrador = HerramientaBorrador(servicio, registro, crear_contactos(), crear_curriculums())
+    borrador = HerramientaBorrador(servicio, registro, crear_contactos(), crear_eleccion_curriculum())
     agente = crear_agente_candidaturas(
         ModeloGuionizado(responses=guion_con_borrador()), crear_herramientas(registro=registro), InMemorySaver(), borrador
     )
@@ -101,6 +102,7 @@ def test_el_borrador_no_se_crea_hasta_que_el_candidato_lo_aprueba():
 
 
 def montar(servicio_borradores=None, curriculums=None, respuestas=None, selector=None):
+    """Por defecto con un selector predecible, para que haya CV que elegir y adjuntar."""
     return montar_agente_candidato(
         modelo=ModeloGuionizado(responses=respuestas or [AIMessage(content="hola")]),
         repositorio_ofertas=RepositorioOfertasFijo(),
@@ -109,7 +111,7 @@ def montar(servicio_borradores=None, curriculums=None, respuestas=None, selector
         memoria_conversacion=InMemorySaver(),
         servicio_borradores=servicio_borradores,
         curriculums=curriculums,
-        selector_curriculum=selector,
+        selector_curriculum=selector or SelectorUltimoCurriculum(),
     )
 
 
@@ -139,7 +141,7 @@ def test_con_varios_cv_el_agente_elige_uno_y_el_borrador_adjunta_ese():
         llamada_herramienta("elegir_cv", {"identificador_oferta": "ef-001"}, "2"),
         llamada_herramienta(
             "crear_borrador_gmail",
-            {"identificador_oferta": "ef-001", "identificador_cv": "cv-2", "asunto": "A", "cuerpo": "C"},
+            {"identificador_oferta": "ef-001", "asunto": "A", "cuerpo": "C"},
             "3",
         ),
         AIMessage(content="Listo."),
@@ -167,3 +169,23 @@ def test_sin_selector_no_se_ofrece_elegir_cv():
     ).agente.invoke(mensaje_usuario("hola"), CONFIGURACION)
 
     assert "elegir_cv" not in ModeloQueRegistraHerramientas.herramientas_ofrecidas[0]
+
+
+def test_el_modelo_no_puede_elegir_el_adjunto_al_crear_el_borrador():
+    """Aunque el modelo invente un CV en los argumentos, se adjunta el elegido para la oferta."""
+    servicio = ServicioBorradoresEspia()
+    respuestas = [
+        llamada_herramienta("buscar_ofertas", {"consulta": "python"}, "1"),
+        llamada_herramienta(
+            "crear_borrador_gmail",
+            {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "A", "cuerpo": "C"},
+            "2",
+        ),
+        AIMessage(content="Listo."),
+    ]
+    montado = montar(servicio, crear_curriculums(), respuestas)
+
+    montado.agente.invoke(mensaje_usuario("python"), CONFIGURACION)
+    montado.agente.invoke(Command(resume={"decisions": [{"type": "approve"}]}), CONFIGURACION)
+
+    assert servicio.adjuntos == ["cv_android.pdf"]

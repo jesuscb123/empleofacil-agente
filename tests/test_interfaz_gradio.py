@@ -43,7 +43,7 @@ def test_el_panel_de_aprobacion_aparece_y_al_aprobar_se_crea_el_borrador(tmp_pat
         AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
         AIMessage(content="", tool_calls=[{
             "name": "crear_borrador_gmail",
-            "args": {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
+            "args": {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Estimado equipo"},
             "id": "2",
         }]),
         AIMessage(content="Borrador creado en Gmail."),
@@ -51,11 +51,12 @@ def test_el_panel_de_aprobacion_aparece_y_al_aprobar_se_crea_el_borrador(tmp_pat
     interfaz = InterfazCandidaturas(crear_fabrica(tmp_path, respuestas, servicio))
     sesion, _, _ = interfaz.cargar_cv([str(crear_cv(tmp_path))])
 
-    historial, panel, borrador, _, selector, pendiente, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
+    historial, panel, borrador, explicacion, _, pendiente, _ = ultima_pantalla(interfaz.enviar("python", [], sesion))
     assert panel["visible"] is True and "Estimado equipo" in borrador
-    assert selector["value"] == "cv-1" and pendiente.identificador_cv == "cv-1"
+    assert pendiente.identificador_oferta == "ef-001"
+    assert "se elegirá al crear el borrador" in explicacion  # El agente no llamó a elegir_cv.
 
-    historial, panel, *_ = ultima_pantalla(interfaz.aprobar("cv-1", pendiente, historial, sesion))
+    historial, panel, *_ = ultima_pantalla(interfaz.aprobar(None, pendiente, historial, sesion))
     assert panel["visible"] is False
     assert historial[-1]["content"] == "Borrador creado en Gmail."
     assert servicio.borradores == [("Candidatura", "rrhh@nubalia.example")]
@@ -112,7 +113,7 @@ def guion_con_eleccion_de_cv() -> list[AIMessage]:
         AIMessage(content="", tool_calls=[{"name": "elegir_cv", "args": {"identificador_oferta": "ef-001"}, "id": "2"}]),
         AIMessage(content="", tool_calls=[{
             "name": "crear_borrador_gmail",
-            "args": {"identificador_oferta": "ef-001", "identificador_cv": "cv-2", "asunto": "A", "cuerpo": "Carta"},
+            "args": {"identificador_oferta": "ef-001", "asunto": "A", "cuerpo": "Carta"},
             "id": "3",
         }]),
         AIMessage(content="Rehago la carta con tu otro CV."),

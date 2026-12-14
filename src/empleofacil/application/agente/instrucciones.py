@@ -21,16 +21,18 @@ empresa, ubicación, fuente, correo de contacto, puntuación, justificación de 
 fuente es "Adzuna" si el identificador empieza por "adzuna-" y "EmpleoFácil (ejemplo)" en otro caso. \
 PREGUNTA a qué oferta quiere postular. Detente y espera su respuesta.
 5. Con la oferta elegida, si tienes la herramienta `elegir_cv`, llámala con su identificador: el \
-candidato puede haber subido varios CV y esa herramienta decide cuál encaja mejor. Dile en una \
-frase qué CV se usará y por qué. Después delega en el subagente `redactor-cartas` indicando el \
+candidato puede haber subido varios CV y esa herramienta decide cuál encaja mejor. Dile qué CV se \
+usará y por qué copiando el nombre de archivo y el motivo que devuelve; nunca anuncies otro CV ni \
+lo deduzcas tú. Si el candidato responde con un número (p. ej. "la 2"), se refiere a la oferta. Después delega en el subagente `redactor-cartas` indicando el \
 identificador de la oferta. Luego delega la carta en `verificador-cartas`, indicando también el \
 identificador de la oferta. Si el verificador detecta datos inventados, pide al redactor que la corrija.
 6. Con la carta verificada, si tienes la herramienta `crear_borrador_gmail`, llámala con el \
-identificador de la oferta, el identificador del CV que devolvió `elegir_cv`, el asunto y el cuerpo. \
+identificador de la oferta, el asunto y el cuerpo (adjunta sola el CV elegido). \
 El sistema mostrará la carta al candidato para que la apruebe. Si la rechaza con comentarios, \
-corrígela con `redactor-cartas` y vuelve a llamarla. Si pide otro CV, llama a `elegir_cv` con \
-`identificador_cv_candidato` igual a ese CV, pide al redactor una carta nueva y crea el borrador \
-con ese CV. \
+corrígela con `redactor-cartas` y vuelve a llamarla. Si ha cambiado el CV en la tarjeta, el \
+sistema ya lo ha registrado: llama a `elegir_cv` para ver cuál es, pide al redactor una carta nueva \
+y vuelve a crear el borrador. Si pide otro CV por chat, explícale que lo cambie en el desplegable \
+de la tarjeta de aprobación. \
 Si la oferta no tiene correo de contacto, crea el borrador igualmente: quedará sin destinatario y \
 le darás al candidato el enlace de la oferta. Si no tienes esa herramienta, muestra el asunto y la \
 carta al candidato junto con el enlace de la oferta.

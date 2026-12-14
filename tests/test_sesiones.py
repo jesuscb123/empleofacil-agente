@@ -75,7 +75,7 @@ def test_el_borrador_espera_aprobacion_y_adjunta_el_cv_de_la_sesion(tmp_path: Pa
         AIMessage(content="", tool_calls=[{"name": "buscar_ofertas", "args": {"consulta": "python"}, "id": "1"}]),
         AIMessage(content="", tool_calls=[{
             "name": "crear_borrador_gmail",
-            "args": {"identificador_oferta": "ef-001", "identificador_cv": "cv-1", "asunto": "Candidatura", "cuerpo": "Hola"},
+            "args": {"identificador_oferta": "ef-001", "asunto": "Candidatura", "cuerpo": "Hola"},
             "id": "2",
         }]),
         AIMessage(content="Borrador creado."),

@@ -74,6 +74,7 @@ TEXTO_SUBE_CV = f"Sube tu CV en PDF para empezar (hasta {MAXIMO_CURRICULUMS}, un
 TEXTO_PRIMERO_CV = "Primero sube tu CV en PDF."
 TEXTO_REVISA_CARTA = "He preparado la carta. Revísala abajo y dime si creo el borrador en Gmail."
 TEXTO_GMAIL_NO_CONFIGURADO = "Gmail no está configurado."
+TEXTO_CV_SIN_ELEGIR = "📎 El CV se elegirá al crear el borrador. Si prefieres uno concreto, elígelo abajo."
 
 # Cada producir_eventos es una función sin argumentos que pone en marcha el turno del agente.
 ProductorEventos = Callable[[], Iterator[EventoConversacion]]
@@ -130,16 +131,15 @@ def formatear_valoraciones(eleccion: EleccionCurriculum, curriculums: list[Curri
     return "\n".join(["| CV | Nota | Coincide en |", "| --- | --- | --- |", *filas])
 
 
-def formatear_eleccion_cv(
-    eleccion: EleccionCurriculum | None, curriculum_adjunto: Curriculum | None, curriculums: list[Curriculum]
-) -> str:
+def formatear_eleccion_cv(eleccion: EleccionCurriculum | None, curriculums: list[Curriculum]) -> str:
     """Qué CV se adjunta y por qué, para que el candidato pueda decidir si lo cambia."""
-    if curriculum_adjunto is None:
-        return ""
-    texto = f"**📎 CV adjunto:** `{curriculum_adjunto.identificador}` {curriculum_adjunto.nombre}"
-    if eleccion is None or eleccion.curriculum != curriculum_adjunto:
-        return texto
-    texto += f" · decidido por: {eleccion.metodo.value}\n\n**Por qué:** {eleccion.motivo}"
+    if eleccion is None:
+        return TEXTO_CV_SIN_ELEGIR
+    adjunto = eleccion.curriculum
+    texto = (
+        f"**📎 CV adjunto:** `{adjunto.identificador}` {adjunto.nombre} · decidido por: "
+        f"{eleccion.metodo.value}\n\n**Por qué:** {eleccion.motivo}"
+    )
     if eleccion.valoraciones:
         texto += "\n\n" + formatear_valoraciones(eleccion, curriculums)
     return texto
@@ -163,7 +163,7 @@ class Pantalla:
     borrador: str = ""
     explicacion_cv: str = ""
     selector_cv: dict = field(default_factory=gr.update)
-    borrador_pendiente: DatosBorrador | None = None  # Se guarda para saber qué CV se propuso.
+    borrador_pendiente: DatosBorrador | None = None  # Se guarda para saber a qué oferta se refiere.
     pie: str = ""
 
     def como_salidas(self) -> tuple:
@@ -194,9 +194,9 @@ class Pantalla:
 
     def _mostrar_curriculum(self, borrador: DatosBorrador, sesion: SesionCandidato) -> None:
         curriculums = sesion.curriculums.todos()
-        adjunto = sesion.curriculums.obtener(borrador.identificador_cv or "")
         eleccion = sesion.elecciones_curriculum.obtener(borrador.identificador_oferta or "")
-        self.explicacion_cv = formatear_eleccion_cv(eleccion, adjunto, curriculums)
+        adjunto = eleccion.curriculum if eleccion else None
+        self.explicacion_cv = formatear_eleccion_cv(eleccion, curriculums)
         self.selector_cv = gr.update(
             choices=opciones_curriculum(curriculums),
             value=adjunto.identificador if adjunto else None,
@@ -295,8 +295,8 @@ class InterfazCandidaturas:
     ) -> Iterator[tuple]:
         """Si el candidato ha cambiado el CV en el desplegable, se rehace la carta en vez de aprobarla."""
         curriculum_elegido = sesion.curriculums.obtener(identificador_cv_elegido or "")
-        if borrador_pendiente and curriculum_elegido and (
-            curriculum_elegido.identificador != borrador_pendiente.identificador_cv
+        if borrador_pendiente and curriculum_elegido and self._es_cambio_de_curriculum(
+            sesion, borrador_pendiente, curriculum_elegido
         ):
             yield from self._cambiar_curriculum(curriculum_elegido, borrador_pendiente, historial, sesion)
             return
@@ -306,6 +306,13 @@ class InterfazCandidaturas:
             descripcion_traza="aprobación del borrador",
             producir_eventos=lambda: sesion.conversacion.resolver_aprobacion([decision_aprobar()]),
         )
+
+    @staticmethod
+    def _es_cambio_de_curriculum(
+        sesion: SesionCandidato, borrador: DatosBorrador, curriculum_elegido: Curriculum
+    ) -> bool:
+        eleccion = sesion.elecciones_curriculum.obtener(borrador.identificador_oferta or "")
+        return eleccion is None or eleccion.curriculum != curriculum_elegido
 
     def _cambiar_curriculum(
         self, curriculum: Curriculum, borrador: DatosBorrador, historial: list, sesion: SesionCandidato

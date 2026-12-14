@@ -38,7 +38,10 @@ from empleofacil.application.agente.instrucciones import (
 from empleofacil.application.agente.registro_ofertas import RegistroOfertas
 from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.curriculums import CurriculumsCandidato
-from empleofacil.application.eleccion_curriculum import RegistroEleccionesCurriculum
+from empleofacil.application.eleccion_curriculum import (
+    RegistroEleccionesCurriculum,
+    ServicioEleccionCurriculum,
+)
 from empleofacil.application.puertos import AgenteConversacional, SelectorCurriculum
 from empleofacil.domain.puertos import (
     RecuperadorConocimiento,
@@ -154,20 +157,23 @@ def montar_agente_candidato(
 ) -> AgenteMontado:
     """Junta todas las piezas del agente de un candidato (lo usan el chat de terminal y el Space).
 
-    Solo se ofrece la herramienta de borradores si hay servicio de correo y algún CV que adjuntar,
-    y la de elegir CV si hay CV y un selector que decida.
+    Las herramientas de elegir CV y de borradores solo se ofrecen si hay CV y un selector que
+    decida (el borrador adjunta siempre el CV elegido); la de borradores, además, si hay correo.
     """
     registro = RegistroOfertas()  # Compartido por las herramientas de búsqueda, CV y borrador.
     elecciones = RegistroEleccionesCurriculum()  # Compartido por la elección, la búsqueda y la interfaz.
     herramientas = HerramientasCandidaturas(repositorio_ofertas, recuperador, registro, contactos, elecciones)
-    herramienta_eleccion_cv = (
-        HerramientaEleccionCurriculum(selector_curriculum, registro, elecciones, curriculums)
+    eleccion_curriculum = (
+        ServicioEleccionCurriculum(selector_curriculum, elecciones, curriculums)
         if selector_curriculum and curriculums
         else None
     )
+    herramienta_eleccion_cv = (
+        HerramientaEleccionCurriculum(eleccion_curriculum, registro) if eleccion_curriculum else None
+    )
     herramienta_borrador = (
-        HerramientaBorrador(servicio_borradores, registro, contactos, curriculums)
-        if servicio_borradores and curriculums
+        HerramientaBorrador(servicio_borradores, registro, contactos, eleccion_curriculum)
+        if servicio_borradores and eleccion_curriculum
         else None
     )
     agente = crear_agente_candidaturas(

@@ -8,7 +8,8 @@ el primer CV si el juez falla.
 
 import logging
 
-from empleofacil.application.puertos import JuezCurriculums
+from empleofacil.application.curriculums import CurriculumsCandidato
+from empleofacil.application.puertos import JuezCurriculums, SelectorCurriculum
 from empleofacil.domain.errores import ErrorSeleccionCurriculum
 from empleofacil.domain.modelos import (
     Curriculum,
@@ -105,4 +106,34 @@ class RegistroEleccionesCurriculum:
             valoraciones=anterior.valoraciones if anterior else (),
         )
         self.registrar(eleccion)
+        return eleccion
+
+
+class ServicioEleccionCurriculum:
+    """Única fuente de verdad del CV de cada oferta.
+
+    La herramienta que elige el CV y la que crea el borrador pasan por aquí, así que el agente
+    no puede adjuntar un CV distinto del elegido: el modelo de lenguaje nunca decide el adjunto.
+    """
+
+    def __init__(
+        self,
+        selector: SelectorCurriculum,
+        registro: RegistroEleccionesCurriculum,
+        curriculums: CurriculumsCandidato,
+    ) -> None:
+        self._selector = selector
+        self._registro = registro
+        self._curriculums = curriculums
+
+    @property
+    def curriculums(self) -> CurriculumsCandidato:
+        return self._curriculums
+
+    def eleccion_para(self, oferta: OfertaEmpleo) -> EleccionCurriculum:
+        """La ya registrada (p. ej. la que cambió el candidato) o, si no hay, una nueva del selector."""
+        eleccion = self._registro.obtener(oferta.identificador)
+        if eleccion is None:
+            eleccion = self._selector.elegir(oferta, self._curriculums.todos())
+            self._registro.registrar(eleccion)
         return eleccion
