@@ -11,7 +11,7 @@ pinned: false
 short_description: Agente que busca ofertas y prepara borradores de candidatura
 ---
 
-# EmpleoFácil · Agente de candidaturas
+# EmpleoFácil: agente de candidaturas
 
 Proyecto 1 de la asignatura de Modelos de Lenguaje.
 
@@ -96,10 +96,11 @@ Las tres decisiones las toma siempre el candidato: **a qué ofertas postular**, 
 
 El código sigue una **arquitectura por capas**. Cada capa solo conoce las **interfaces** (puertos, definidos con `typing.Protocol`) de la capa inferior, nunca sus implementaciones. Por ejemplo, el agente sabe que existe "un repositorio de ofertas", pero no si detrás está Adzuna o el catálogo de ejemplo. Las implementaciones concretas solo se eligen en las raíces de composición (`arranque.py` y `sesiones.py`).
 
-```
-presentation  ──►  application  ──►  domain  ◄──  infrastructure
- (Gradio, terminal)  (agente, casos de uso)  (modelos, puertos)   (OpenRouter, Chroma, Gmail...)
-```
+Dependencias entre capas:
+
+- `presentation` (Gradio, terminal) depende de `application`.
+- `application` (agente, casos de uso) depende de `domain`.
+- `infrastructure` (OpenRouter, Chroma, Gmail...) implementa los puertos de `domain`.
 
 ```
 app.py                 Punto de entrada del Space (Gradio).
@@ -205,7 +206,7 @@ cp .env.example .env
 python scripts/probar_openrouter.py
 ```
 
-`requirements.txt` instala PyTorch solo para CPU, así la instalación pesa mucho menos. La primera indexación descarga el modelo de embeddings (~470 MB).
+`requirements.txt` instala PyTorch solo para CPU, así la instalación pesa mucho menos. La primera indexación descarga el modelo de embeddings (unos 470 MB).
 
 ### Autorizar Gmail (solo para crear borradores)
 
@@ -275,7 +276,7 @@ El Space `jesuscb123/empleo-facil` usa la cabecera YAML de este README (SDK Grad
 
 1. Crea un Space con SDK **Gradio** (hardware CPU gratuito es suficiente).
 2. Sube el contenido del repositorio (sin `.env` ni `data/privado/`).
-3. En **Settings → Variables and secrets**, añade como secretos las variables de la tabla anterior. Como mínimo `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` y `CLAVE_ACCESO`; para la acción real, `GMAIL_TOKEN_JSON`; para la observabilidad, las de Langfuse.
+3. En **Settings > Variables and secrets**, añade como secretos las variables de la tabla anterior. Como mínimo `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` y `CLAVE_ACCESO`; para la acción real, `GMAIL_TOKEN_JSON`; para la observabilidad, las de Langfuse.
 
 En el Space, cada visitante tiene una sesión aislada (`FabricaSesiones`): sus CV se indexan solo en memoria, separados de los de otros visitantes.
 
