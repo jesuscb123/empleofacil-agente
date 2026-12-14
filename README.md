@@ -1,16 +1,3 @@
----
-title: EmpleoFácil · Asistente de candidaturas
-emoji: 💼
-colorFrom: blue
-colorTo: green
-sdk: gradio
-sdk_version: 6.33.0
-python_version: "3.12"
-app_file: app.py
-pinned: false
-short_description: Agente que busca ofertas y prepara borradores de candidatura
----
-
 # EmpleoFácil: agente de candidaturas
 
 Proyecto 1 de la asignatura de Modelos de Lenguaje.
@@ -34,10 +21,7 @@ Proyecto 1 de la asignatura de Modelos de Lenguaje.
 
 ## Opción elegida y qué cumple del enunciado
 
-El enunciado ofrecía dos opciones:
-
-- **Opción A (elegida):** un agente para una empresa con RAG, una acción real, observabilidad con Langfuse e interfaz Gradio desplegada en un Space de Hugging Face.
-- Opción B: bucles de agentes con DeepAgents. No se eligió, aunque el agente de la Opción A también está construido con DeepAgents.
+- **Opción A (elegida):** un agente para una empresa con RAG, una acción real, observabilidad con Langfuse e interfaz Gradio desplegada en un 
 
 | Requisito de la Opción A | Cómo se cumple |
 | --- | --- |
