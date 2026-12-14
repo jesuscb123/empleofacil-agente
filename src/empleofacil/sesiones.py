@@ -16,16 +16,17 @@ from langgraph.checkpoint.memory import InMemorySaver
 from empleofacil.application.agente.fabrica import montar_agente_candidato
 from empleofacil.application.contactos import ServicioContactoOfertas
 from empleofacil.application.conversacion import ConversacionCandidatura
+from empleofacil.application.curriculums import CurriculumsCandidato
 from empleofacil.application.indexacion import ResultadoIndexacion, ServicioIndexacion
-from empleofacil.application.puertos import Trazador
+from empleofacil.application.puertos import SelectorCurriculum, Trazador
 from empleofacil.application.sesion import SesionCandidato
 from empleofacil.domain.modelos import TipoConocimiento
 from empleofacil.domain.puertos import (
+    CargadorDocumentos,
     GeneradorEmbeddings,
     RepositorioOfertas,
     ServicioBorradores,
 )
-from empleofacil.infrastructure.documentos.cargador_local import CargadorDocumentosLocal
 from empleofacil.infrastructure.documentos.troceador_texto import TroceadorTexto
 from empleofacil.infrastructure.llm.openrouter import traducir_error_openrouter
 from empleofacil.infrastructure.llm.presupuesto import (
@@ -55,6 +56,8 @@ class FabricaSesiones:
         repositorio_ofertas: RepositorioOfertas,
         contactos: ServicioContactoOfertas,
         servicio_borradores: ServicioBorradores | None,
+        selector_curriculum: SelectorCurriculum,
+        cargador_documentos: CargadorDocumentos,
         trazador: Trazador,
         rutas_documentacion_empresa: list[Path],
         limites: LimitesSesion,
@@ -65,6 +68,8 @@ class FabricaSesiones:
         self._repositorio_ofertas = repositorio_ofertas
         self._contactos = contactos  # Compartido: la caché por empresa ahorra créditos de Hunter.
         self._servicio_borradores = servicio_borradores
+        self._selector_curriculum = selector_curriculum
+        self._cargador_documentos = cargador_documentos
         self._trazador = trazador
         self._rutas_documentacion_empresa = rutas_documentacion_empresa
         self._limites = limites
@@ -85,10 +90,12 @@ class FabricaSesiones:
     def contador_total(self) -> ContadorCostePorLlamada:
         return self._contador_total
 
-    def crear_sesion(self, ruta_cv: Path) -> SesionCandidato:
+    def crear_sesion(self, rutas_cv: list[Path]) -> SesionCandidato:
+        """Lanza CurriculumsNoValidosError si los archivos no cumplen las reglas (máximo 3...)."""
         id_sesion = uuid.uuid4().hex
+        curriculums = CurriculumsCandidato.cargar(rutas_cv, self._cargador_documentos)
         almacen = self._crear_almacen(id_sesion)
-        indexacion = self._indexar_documentos(almacen, ruta_cv)
+        indexacion = self._indexar_documentos(almacen, curriculums.rutas())
         agente_montado = montar_agente_candidato(
             modelo=self._modelo,
             repositorio_ofertas=self._repositorio_ofertas,
@@ -96,7 +103,8 @@ class FabricaSesiones:
             contactos=self._contactos,
             memoria_conversacion=InMemorySaver(),
             servicio_borradores=self._servicio_borradores,
-            ruta_cv=ruta_cv,
+            curriculums=curriculums,
+            selector_curriculum=self._selector_curriculum,
         )
         contador_sesion = ContadorCostePorLlamada()
         conversacion = ConversacionCandidatura(
@@ -111,17 +119,19 @@ class FabricaSesiones:
             medidor_gasto=contador_sesion,
             indexacion=indexacion,
             puede_crear_borradores=agente_montado.puede_crear_borradores,
+            curriculums=curriculums,
+            elecciones_curriculum=agente_montado.elecciones_curriculum,
         )
 
     def _crear_almacen(self, id_sesion: str) -> AlmacenConocimientoChroma:
         coleccion = crear_coleccion_temporal(self._cliente_chroma, id_sesion)
         return AlmacenConocimientoChroma(coleccion, self._embeddings)
 
-    def _indexar_documentos(self, almacen: AlmacenConocimientoChroma, ruta_cv: Path) -> ResultadoIndexacion:
-        """Guarda la guía de cartas de la empresa y el CV del visitante en su propio almacén."""
-        servicio = ServicioIndexacion(CargadorDocumentosLocal(), TroceadorTexto(), almacen)
+    def _indexar_documentos(self, almacen: AlmacenConocimientoChroma, rutas_cv: list[Path]) -> ResultadoIndexacion:
+        """Guarda la guía de cartas de la empresa y los CV del visitante en su propio almacén."""
+        servicio = ServicioIndexacion(self._cargador_documentos, TroceadorTexto(), almacen)
         servicio.indexar(self._rutas_documentacion_empresa, TipoConocimiento.EMPRESA)
-        return servicio.indexar([ruta_cv], TipoConocimiento.CANDIDATO)
+        return servicio.indexar(rutas_cv, TipoConocimiento.CANDIDATO)
 
     def _callbacks_de_sesion(self, contador_sesion: ContadorCostePorLlamada) -> list[BaseCallbackHandler]:
         """Cuentan el gasto de la sesión y el total, y cortan si se supera cualquiera de los dos topes."""

@@ -33,12 +33,16 @@ class AlmacenConocimientoChroma:
         )
 
     def recuperar(
-        self, consulta: str, limite: int = 5, tipo: TipoConocimiento | None = None
+        self,
+        consulta: str,
+        limite: int = 5,
+        tipo: TipoConocimiento | None = None,
+        fuente: str | None = None,
     ) -> list[FragmentoConocimiento]:
         resultado = self._coleccion.query(
             query_embeddings=[self._embeddings.embeber_consulta(consulta)],
             n_results=limite,
-            where={"tipo": tipo.value} if tipo else None,
+            where=self._filtro(tipo, fuente),
         )
         # Chroma devuelve una lista por cada consulta; aquí siempre se hace una sola.
         textos, lista_metadatos = resultado["documents"][0], resultado["metadatas"][0]
@@ -46,6 +50,18 @@ class AlmacenConocimientoChroma:
 
     def cantidad_fragmentos(self) -> int:
         return self._coleccion.count()
+
+    @staticmethod
+    def _filtro(tipo: TipoConocimiento | None, fuente: str | None) -> dict | None:
+        """Chroma exige "$and" para combinar más de una condición."""
+        condiciones = []
+        if tipo:
+            condiciones.append({"tipo": tipo.value})
+        if fuente:
+            condiciones.append({"fuente": fuente})
+        if not condiciones:
+            return None
+        return condiciones[0] if len(condiciones) == 1 else {"$and": condiciones}
 
     @staticmethod
     def _metadatos(fragmento: FragmentoConocimiento) -> dict[str, str]:

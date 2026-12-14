@@ -31,15 +31,15 @@ from empleofacil.arranque import (
     construir_trazador,
 )
 from empleofacil.config import (
-    ConfiguracionGmail,
     ConfiguracionIncompletaError,
     ConfiguracionInvalidaError,
     ConfiguracionOpenRouter,
     LimitesGasto,
-    cargar_configuracion_gmail,
+    buscar_rutas_cv,
     cargar_configuracion_openrouter,
     cargar_configuracion_trazas,
     cargar_limites_gasto,
+    cargar_token_gmail,
 )
 from empleofacil.infrastructure.llm.openrouter import (
     MedidorGastoOpenRouter,
@@ -66,9 +66,11 @@ def cargar_configuracion(modelo_elegido: str | None) -> tuple[ConfiguracionOpenR
     return configuracion_modelo, cargar_limites_gasto()
 
 
-def avisar_estado_gmail(configuracion_gmail: ConfiguracionGmail | None, agente: AgenteMontado) -> None:
-    if agente.puede_crear_borradores and configuracion_gmail:
-        print(f"📎 CV que se adjuntará: {configuracion_gmail.ruta_cv.name}")
+def avisar_estado_gmail(rutas_cv: list[Path], agente: AgenteMontado) -> None:
+    if rutas_cv:
+        nombres = ", ".join(ruta.name for ruta in rutas_cv)
+        print(f"📎 CV disponibles (el agente elige uno por oferta): {nombres}")
+    if agente.puede_crear_borradores:
         return
     print("ℹ️  Gmail no configurado: falta data/privado/token_gmail.json (ejecuta "
           "scripts/autorizar_gmail.py), el token no es válido o no hay ningún PDF en data/privado "
@@ -104,13 +106,15 @@ def main() -> int:
         return 1
 
     with httpx.Client(timeout=20) as cliente_http:
-        configuracion_gmail = cargar_configuracion_gmail(CARPETA_PRIVADA)
+        rutas_cv = buscar_rutas_cv(CARPETA_PRIVADA)
         try:
-            agente = construir_agente(cliente_http, configuracion_modelo, configuracion_gmail)
+            agente = construir_agente(
+                cliente_http, configuracion_modelo, rutas_cv, cargar_token_gmail(CARPETA_PRIVADA)
+            )
         except IndiceVacioError as error:
             print(f"❌ {error}")
             return 1
-        avisar_estado_gmail(configuracion_gmail, agente)
+        avisar_estado_gmail(rutas_cv, agente)
 
         # El gasto se mide de dos formas y se usa la mayor (ver README, «Límites de gasto»).
         contador = ContadorCostePorLlamada()

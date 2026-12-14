@@ -1,4 +1,5 @@
 from empleofacil.presentation.aprobacion import decidir_acciones
+from dobles import crear_curriculum
 
 ACCIONES = [
     {"name": "crear_borrador_gmail", "args": {"identificador_oferta": "ef-001", "asunto": "A", "cuerpo": "C"}}
@@ -24,6 +25,7 @@ def test_rechaza_con_el_motivo_que_da_el_candidato():
 
 from empleofacil.presentation.aprobacion import (  # noqa: E402
     DatosBorrador,
+    decision_cambiar_curriculum,
     decision_rechazar,
     describir_borrador,
 )
@@ -36,6 +38,13 @@ def test_datos_borrador_se_leen_de_los_argumentos_de_la_accion():
 
     assert borrador == DatosBorrador("ef-001", "Candidatura", "Hola")
     assert "Asunto: Candidatura" in describir_borrador(borrador)
+
+
+def test_cambiar_de_cv_rechaza_la_carta_y_pide_rehacerla_con_ese_cv():
+    decision = decision_cambiar_curriculum(crear_curriculum("cv-2", "cv_android.pdf"))
+
+    assert decision["type"] == "reject"
+    assert "cv_android.pdf" in decision["message"] and "rehaz la carta" in decision["message"]
 
 
 def test_rechazar_sin_motivo_usa_uno_por_defecto():

@@ -24,6 +24,14 @@ class ErrorCreacionBorrador(ErrorEmpleoFacil):
     """El servicio de correo no ha podido crear el borrador de la candidatura."""
 
 
+class CurriculumsNoValidosError(ErrorEmpleoFacil):
+    """Se han subido más CV de los permitidos, ninguno, o dos con el mismo nombre de archivo."""
+
+
+class ErrorSeleccionCurriculum(ErrorEmpleoFacil):
+    """El modelo de lenguaje no ha podido decidir qué CV encaja mejor con una oferta."""
+
+
 # --- Problemas que cortan un turno de la conversación con el agente --------------
 
 

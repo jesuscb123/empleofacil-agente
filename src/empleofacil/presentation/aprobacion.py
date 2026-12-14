@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Callable
 
+from empleofacil.domain.modelos import Curriculum
+
 RESPUESTAS_AFIRMATIVAS = {"s", "si", "sí", "y", "yes"}
 MOTIVO_RECHAZO_POR_DEFECTO = "El candidato no aprueba la carta."
 SEPARADOR = "-" * 60
@@ -42,6 +44,17 @@ def decision_aprobar() -> dict:
 
 def decision_rechazar(motivo: str) -> dict:
     return {"type": "reject", "message": motivo.strip() or MOTIVO_RECHAZO_POR_DEFECTO}
+
+
+def decision_cambiar_curriculum(curriculum: Curriculum) -> dict:
+    """Cambiar el CV obliga a rehacer la carta: si no, el texto y el adjunto no coincidirían.
+
+    El cambio ya está registrado antes de llegar aquí; el mensaje solo le pide al agente que rehaga la carta.
+    """
+    return decision_rechazar(
+        f"He cambiado el CV de esta oferta a {curriculum.nombre} y ya está registrado. Llama a "
+        "elegir_cv para confirmarlo y rehaz la carta basándote solo en ese CV."
+    )
 
 
 def es_respuesta_afirmativa(respuesta: str) -> bool:

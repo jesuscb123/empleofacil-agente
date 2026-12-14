@@ -5,7 +5,13 @@ ofertas y los fragmentos del CV. Separarlo de las herramientas permite cambiar e
 sin tocar la lógica de búsqueda.
 """
 
-from empleofacil.domain.modelos import FragmentoConocimiento, OfertaEmpleo
+from empleofacil.domain.modelos import (
+    Curriculum,
+    EleccionCurriculum,
+    FragmentoConocimiento,
+    OfertaEmpleo,
+    ValoracionCurriculum,
+)
 
 # Basta para puntuar el encaje sin abrir cada oferta.
 LONGITUD_EXTRACTO_DESCRIPCION = 300
@@ -54,3 +60,28 @@ def formatear_fragmentos(fragmentos: list[FragmentoConocimiento]) -> str:
 
 def mensaje_oferta_desconocida(identificador: str) -> str:
     return f"No conozco la oferta {identificador}. Búscala antes con buscar_ofertas."
+
+
+def formatear_valoracion(valoracion: ValoracionCurriculum, curriculums: list[Curriculum]) -> str:
+    nombres = {curriculum.identificador: curriculum.nombre for curriculum in curriculums}
+    nombre = nombres.get(valoracion.identificador_cv, "CV desconocido")
+    habilidades = ", ".join(valoracion.habilidades_coincidentes) or "ninguna destacada"
+    return f"- {valoracion.identificador_cv} ({nombre}): {valoracion.puntuacion}/10 · coincide en: {habilidades}"
+
+
+def formatear_eleccion_curriculum(eleccion: EleccionCurriculum, curriculums: list[Curriculum]) -> str:
+    """Texto para el agente. También queda tal cual en la traza de Langfuse como explicación."""
+    elegido = eleccion.curriculum
+    lineas = [
+        f"CV elegido para la oferta {eleccion.identificador_oferta}: {elegido.identificador} ({elegido.nombre})",
+        f"Decidido por: {eleccion.metodo.value}",
+        f"Motivo: {eleccion.motivo}",
+    ]
+    if eleccion.valoraciones:
+        lineas.append("Valoraciones:")
+        lineas.extend(formatear_valoracion(valoracion, curriculums) for valoracion in eleccion.valoraciones)
+    lineas.append(
+        f"Al candidato dile exactamente que se usará {elegido.nombre} y el motivo anterior. "
+        "Ese CV es el que se adjuntará en el borrador."
+    )
+    return "\n".join(lineas)

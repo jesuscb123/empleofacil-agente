@@ -1,13 +1,20 @@
-"""Interfaces que necesita la capa de aplicación para hablar con el agente y con las trazas.
+"""Interfaces que necesita la capa de aplicación: el agente, las trazas y la elección del CV.
 
-No están en el dominio porque mencionan piezas de LangChain/LangGraph (callbacks, estado del
-grafo), que son detalles de cómo está construido el agente, no reglas del negocio.
+Las del agente y las trazas no están en el dominio porque mencionan piezas de LangChain/LangGraph
+(callbacks, estado del grafo), que son detalles de cómo está construido el agente.
 """
 
 from contextlib import AbstractContextManager
 from typing import Any, Iterator, Protocol
 
 from langchain_core.callbacks import BaseCallbackHandler
+
+from empleofacil.domain.modelos import (
+    Curriculum,
+    EleccionCurriculum,
+    OfertaEmpleo,
+    VeredictoJuezCurriculum,
+)
 
 
 class AgenteConversacional(Protocol):
@@ -28,3 +35,17 @@ class Trazador(Protocol):
     def url_ultima_traza(self) -> str | None: ...
 
     def cerrar(self) -> None: ...
+
+
+class JuezCurriculums(Protocol):
+    """Compara los CV con una oferta (p. ej. un modelo de lenguaje vía OpenRouter)."""
+
+    def valorar(self, oferta: OfertaEmpleo, curriculums: list[Curriculum]) -> VeredictoJuezCurriculum:
+        """Lanza ErrorSeleccionCurriculum si no consigue una respuesta válida."""
+        ...
+
+
+class SelectorCurriculum(Protocol):
+    """Decide qué CV encaja mejor con una oferta y explica por qué."""
+
+    def elegir(self, oferta: OfertaEmpleo, curriculums: list[Curriculum]) -> EleccionCurriculum: ...
