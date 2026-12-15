@@ -5,6 +5,7 @@ Proyecto 1 de la asignatura de Modelos de Lenguaje.
 **EmpleoFácil** es un portal de empleo español ficticio, centrado en perfiles junior y tecnológicos. Este repositorio contiene su **asistente de candidaturas**: un agente que busca ofertas de trabajo, elige el CV del candidato que mejor encaja con cada una, redacta una carta de presentación adaptada con información real del CV (RAG) y deja la candidatura como **borrador en Gmail** con el CV adjunto. El agente **nunca envía nada**: el candidato aprueba la carta antes de que se cree el borrador y es él quien decide enviarlo desde Gmail.
 
 - Demo: Space de Hugging Face [`jesuscb123/empleo-facil`](https://huggingface.co/spaces/jesuscb123/empleo-facil) (protegido con contraseña).
+- Vídeo demostración del proyecto [Video](https://github.com/jesuscb123/empleofacil-agente/blob/main/demo_proyecto_JesusCondeBarba.mp4)
 - Diseño: documento de diseño v1.0 del proyecto (flujo, decisiones humanas y diagrama por capas).
 
 ## Índice
